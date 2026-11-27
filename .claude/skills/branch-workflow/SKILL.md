@@ -70,6 +70,10 @@ git push -u origin <prefix>/<topic>
 Then remind them:
 1. Open the pull request on GitHub (github.com > repo > "Compare & pull request"), base `main`.
 2. Review the diff there, then "Merge pull request" and "Delete branch".
-3. Locally: `git switch main` then `git pull origin main` before the next phase.
+3. Locally, right after merging (GitHub Desktop: switch to `main`, Fetch origin, Pull origin, then
+   Branch menu > Delete the old branch). Or in the terminal:
+   `git switch main`, `git pull --ff-only origin main`, `git branch -d <prefix>/<topic>`.
+   Always pull `main` BEFORE doing anything else: an outdated local `main` is missing `.gitignore`
+   and the new files, which makes thousands of `node_modules/` files show up as changes.
 
 Commit message types: `feat`, `fix`, `chore`, `docs`, `test`, `refactor`.
