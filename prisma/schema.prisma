@@ -1,0 +1,125 @@
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+// ---------- Enums ----------
+
+enum LeadStatus {
+  NEW
+  APPROVED
+  REJECTED
+  CONTACTED
+}
+
+enum EventType {
+  NEW_BABY
+  NEW_HOME
+  LOSS_OF_PARENT
+  NEW_BUSINESS
+  MARRIAGE
+  OTHER
+  NONE
+}
+
+// ---------- Auth ----------
+
+// Matches Better Auth's core "user" table. In Phase 2 the Better Auth CLI adds
+// the Session, Account and Verification models (and their relation fields here).
+model User {
+  id            String   @id
+  name          String
+  email         String   @unique
+  emailVerified Boolean  @default(false)
+  image         String?
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  searches      Search[]
+  reviewedPosts Post[]   @relation("ReviewedBy")
+
+  @@map("user")
+}
+
+// ---------- App ----------
+
+// One keyword search run by one user.
+model Search {
+  id          String   @id @default(cuid())
+  userId      String
+  user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  keywords    String[]
+  sources     String[] // adapter names, e.g. ["bluesky", "mastodon"]
+  resultCount Int      @default(0)
+  createdAt   DateTime @default(now())
+
+  posts Post[]
+
+  @@index([userId, createdAt])
+}
+
+// A public post found by a search. It is also the "lead" the team reviews.
+// We only keep what's needed to review and reply: no author profiles.
+model Post {
+  id           String   @id @default(cuid())
+  // Plain string, not an enum, so a new source needs no migration: "bluesky" | "mastodon" | "sample"
+  source       String
+  externalId   String // the post's id on its own platform
+  url          String
+  authorHandle String
+  authorName   String?
+  text         String
+  postedAt     DateTime
+  fetchedAt    DateTime @default(now())
+
+  // The search that first found this post. Later searches that find it again count it as a duplicate.
+  searchId String
+  search   Search @relation(fields: [searchId], references: [id], onDelete: Cascade)
+
+  // Lead review
+  status       LeadStatus @default(NEW)
+  reviewedById String?
+  reviewedBy   User?      @relation("ReviewedBy", fields: [reviewedById], references: [id], onDelete: SetNull)
+  reviewedAt   DateTime?
+  finalMessage String? // the approved (possibly edited) reply text
+
+  analysis Analysis?
+  drafts   Draft[]
+
+  @@unique([source, externalId])
+  @@index([status, postedAt])
+  @@index([searchId])
+}
+
+// AI classification result. At most one per post.
+model Analysis {
+  id     String @id @default(cuid())
+  postId String @unique
+  post   Post   @relation(fields: [postId], references: [id], onDelete: Cascade)
+
+  isLifeEvent Boolean   @default(false)
+  eventType   EventType @default(NONE)
+  confidence  Float     @default(0) // 0 to 1
+  sensitive   Boolean   @default(false)
+  reasoning   String?
+  model       String
+  // true when the AI call or its JSON validation failed. The other fields then keep their defaults.
+  failed      Boolean   @default(false)
+  createdAt   DateTime  @default(now())
+}
+
+// An AI-written reply draft. A post can have several (each "Regenerate" adds one; history is kept).
+model Draft {
+  id        String   @id @default(cuid())
+  postId    String
+  post      Post     @relation(fields: [postId], references: [id], onDelete: Cascade)
+  content   String
+  model     String
+  createdAt DateTime @default(now())
+
+  @@index([postId, createdAt])
+}
