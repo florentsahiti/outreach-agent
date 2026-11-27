@@ -1,9 +1,22 @@
-// Placeholder. Built in Phase 2.
+import type { Metadata } from "next";
+import Link from "next/link";
+
+import { LoginForm } from "@/components/auth/login-form";
+
+export const metadata: Metadata = { title: "Log in · Outreach Agent" };
+
 export default function LoginPage() {
   return (
-    <main className="mx-auto w-full max-w-3xl px-6 py-16">
-      <h1 className="text-2xl font-semibold tracking-tight">Log in</h1>
-      <p className="mt-2 text-sm text-muted-foreground">Coming in Phase 2.</p>
-    </main>
+    <>
+      <h1 className="font-serif text-2xl tracking-tight">Log in</h1>
+      <p className="mt-1 mb-6 text-sm text-muted-foreground">Review leads and approve replies.</p>
+      <LoginForm />
+      <p className="mt-6 text-sm text-muted-foreground">
+        No account?{" "}
+        <Link href="/signup" className="text-foreground underline underline-offset-4">
+          Sign up
+        </Link>
+      </p>
+    </>
   );
 }
