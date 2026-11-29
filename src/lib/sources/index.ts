@@ -9,7 +9,11 @@ const ADAPTERS: Record<string, SourceAdapter> = {
 };
 
 // Sources a user can pick on the search page. "sample" is not listed: it's the fallback.
-export const SELECTABLE_SOURCES = ["bluesky"] as const;
+export const SELECTABLE_SOURCES = [{ name: "bluesky", label: "Bluesky" }];
+
+export function isSelectableSource(name: string) {
+  return SELECTABLE_SOURCES.some((source) => source.name === name);
+}
 
 export function getAdapters(names: string[]): SourceAdapter[] {
   return names.map((name) => {
