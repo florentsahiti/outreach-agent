@@ -3,6 +3,7 @@ import { Suspense } from "react";
 
 import { AuthGate } from "@/components/layout/auth-gate";
 import { MainNav, MainNavFallback } from "@/components/layout/main-nav";
+import { PageSkeleton } from "@/components/layout/page-skeleton";
 import { UserMenu } from "@/components/layout/user-menu";
 
 // Layout for every logged-in page (/search, /leads...).
@@ -29,15 +30,6 @@ export default function AppLayout({ children }: LayoutProps<"/">) {
       <Suspense fallback={<PageSkeleton />}>
         <AuthGate>{children}</AuthGate>
       </Suspense>
-    </div>
-  );
-}
-
-function PageSkeleton() {
-  return (
-    <div className="mx-auto w-full max-w-5xl space-y-3 px-6 py-16">
-      <div className="h-7 w-48 animate-pulse rounded-md bg-muted" />
-      <div className="h-4 w-72 animate-pulse rounded-md bg-muted" />
     </div>
   );
 }

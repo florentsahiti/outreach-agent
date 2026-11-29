@@ -101,13 +101,16 @@ model Verification {
 
 // One keyword search run by one user.
 model Search {
-  id          String   @id @default(cuid())
-  userId      String
-  user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
-  keywords    String[]
-  sources     String[] // adapter names, e.g. ["bluesky", "mastodon"]
-  resultCount Int      @default(0)
-  createdAt   DateTime @default(now())
+  id            String   @id @default(cuid())
+  userId        String
+  user          User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  keywords      String[]
+  sources       String[] // adapter names, e.g. ["bluesky", "mastodon"]
+  resultCount   Int      @default(0) // unique posts found (new + already stored)
+  // true when the results are fictional sample data (DEMO_MODE or every real source failed)
+  usedSample    Boolean  @default(false)
+  failedSources String[] @default([]) // sources that errored during this search
+  createdAt     DateTime @default(now())
 
   posts Post[]
 
