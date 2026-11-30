@@ -35,6 +35,15 @@ export function SearchSummaryBanner({ summary }: { summary: SearchSummary }) {
           <Stat label="New" value={summary.new} />
           <Stat label="Already stored" value={summary.duplicates} />
         </dl>
+        {summary.new > 0 && (
+          <dl className="mt-2 flex flex-wrap gap-x-8 gap-y-2 border-t pt-3 text-sm">
+            <Stat label="AI: life events" value={summary.relevant} />
+            <Stat label="Hidden as not relevant" value={summary.hidden} />
+            {summary.analysisFailed > 0 && (
+              <Stat label="Analysis failed" value={summary.analysisFailed} />
+            )}
+          </dl>
+        )}
         {summary.duplicates > 0 && (
           <p className="mt-3 text-xs text-muted-foreground">
             Posts that were already stored are not listed again here.{" "}

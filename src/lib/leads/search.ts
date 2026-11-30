@@ -1,3 +1,4 @@
+import { classifyPosts } from "@/lib/ai/classify";
 import { db } from "@/lib/db";
 import { fetchFromSources } from "@/lib/sources";
 import type { RawPost } from "@/lib/sources/types";
@@ -18,6 +19,7 @@ export type SearchResult = {
   duplicates: number; // posts we already had from an earlier search
   usedSample: boolean;
   failedSources: string[];
+  ai: { classified: number; lifeEvents: number; failed: number };
 };
 
 // Two sources (or two keywords) can return the same post. Keep the first copy.
@@ -31,7 +33,7 @@ export function dedupePosts(posts: RawPost[]): RawPost[] {
   return [...unique.values()];
 }
 
-// The whole search pipeline: fetch -> dedupe -> save search + new posts -> counts.
+// The whole search pipeline: fetch -> dedupe -> save search + new posts -> AI classify -> counts.
 export async function runSearch({ userId, keywords, sources }: SearchInput): Promise<SearchResult> {
   // 1. Fetch from the sources (network, can take a few seconds). Never throws for a source
   //    failure: it falls back to sample data instead.
@@ -40,7 +42,7 @@ export async function runSearch({ userId, keywords, sources }: SearchInput): Pro
   const failedSources = fetched.errors.map((e) => e.source);
 
   // 2. Save in one transaction, so we never end up with a search row but no posts (or the opposite).
-  const { searchId, created } = await db.$transaction(async (tx) => {
+  const { searchId, newPosts } = await db.$transaction(async (tx) => {
     const search = await tx.search.create({
       data: {
         userId,
@@ -53,21 +55,27 @@ export async function runSearch({ userId, keywords, sources }: SearchInput): Pro
     });
 
     // skipDuplicates: the database's unique (source, externalId) constraint silently skips posts
-    // we already stored. The returned count is therefore exactly the number of NEW posts.
-    const { count } = await tx.post.createMany({
+    // we already stored. So the rows returned here are exactly the NEW posts.
+    const newPosts = await tx.post.createManyAndReturn({
       data: posts.map((post) => ({ ...post, searchId: search.id })),
       skipDuplicates: true,
+      select: { id: true, text: true, postedAt: true },
     });
 
-    return { searchId: search.id, created: count };
+    return { searchId: search.id, newPosts };
   });
+
+  // 3. Classify only the new posts (old ones were classified when first found). Outside the
+  //    transaction on purpose: AI calls are slow, and a failed call is saved as "analysis failed".
+  const ai = await classifyPosts(newPosts);
 
   return {
     searchId,
     found: posts.length,
-    new: created,
-    duplicates: posts.length - created,
+    new: newPosts.length,
+    duplicates: posts.length - newPosts.length,
     usedSample: fetched.usedSample,
     failedSources,
+    ai,
   };
 }
