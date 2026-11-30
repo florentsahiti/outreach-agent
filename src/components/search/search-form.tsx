@@ -63,7 +63,7 @@ export function SearchForm({ sources }: SearchFormProps) {
         </Button>
         <p className="text-sm text-muted-foreground" aria-live="polite">
           {pending
-            ? "Fetching public posts and classifying them with AI. This can take up to a minute."
+            ? "Fetching public posts and classifying them with AI, then drafting replies. This can take up to a minute."
             : keywords.length === 0
               ? "Add at least one keyword to search."
               : `${keywords.length} keyword${keywords.length > 1 ? "s" : ""} ready.`}

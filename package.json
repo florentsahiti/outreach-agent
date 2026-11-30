@@ -17,7 +17,9 @@
     "db:seed": "prisma db seed",
     "test:bluesky": "node --import tsx/esm scripts/test-bluesky.mts",
     "test:classify": "tsx scripts/test-classify.ts",
-    "ai:reclassify": "tsx scripts/reclassify.ts"
+    "test:draft": "tsx scripts/test-draft.ts",
+    "ai:reclassify": "tsx scripts/reclassify.ts",
+    "ai:draft": "tsx scripts/draft-missing.ts"
   },
   "dependencies": {
     "@atproto/api": "^0.32.9",

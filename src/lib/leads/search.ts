@@ -1,5 +1,7 @@
 import { classifyPosts } from "@/lib/ai/classify";
+import { draftPosts } from "@/lib/ai/draft";
 import { db } from "@/lib/db";
+import { relevantWhere } from "@/lib/leads/queries";
 import { fetchFromSources } from "@/lib/sources";
 import type { RawPost } from "@/lib/sources/types";
 
@@ -20,6 +22,7 @@ export type SearchResult = {
   usedSample: boolean;
   failedSources: string[];
   ai: { classified: number; lifeEvents: number; failed: number };
+  drafts: { drafted: number; failed: number };
 };
 
 // Two sources (or two keywords) can return the same post. Keep the first copy.
@@ -33,7 +36,8 @@ export function dedupePosts(posts: RawPost[]): RawPost[] {
   return [...unique.values()];
 }
 
-// The whole search pipeline: fetch -> dedupe -> save search + new posts -> AI classify -> counts.
+// The whole search pipeline: fetch -> dedupe -> save search + new posts -> AI classify ->
+// AI draft the relevant ones -> counts.
 export async function runSearch({ userId, keywords, sources }: SearchInput): Promise<SearchResult> {
   // 1. Fetch from the sources (network, can take a few seconds). Never throws for a source
   //    failure: it falls back to sample data instead.
@@ -69,6 +73,13 @@ export async function runSearch({ userId, keywords, sources }: SearchInput): Pro
   //    transaction on purpose: AI calls are slow, and a failed call is saved as "analysis failed".
   const ai = await classifyPosts(newPosts);
 
+  // 4. Draft a reply only for the new posts that passed classification.
+  const relevant = await db.post.findMany({
+    where: { id: { in: newPosts.map((p) => p.id) }, ...relevantWhere },
+    select: { id: true },
+  });
+  const drafts = await draftPosts(relevant.map((p) => p.id));
+
   return {
     searchId,
     found: posts.length,
@@ -77,5 +88,6 @@ export async function runSearch({ userId, keywords, sources }: SearchInput): Pro
     usedSample: fetched.usedSample,
     failedSources,
     ai,
+    drafts,
   };
 }

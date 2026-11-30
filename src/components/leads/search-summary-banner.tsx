@@ -38,6 +38,7 @@ export function SearchSummaryBanner({ summary }: { summary: SearchSummary }) {
         {summary.new > 0 && (
           <dl className="mt-2 flex flex-wrap gap-x-8 gap-y-2 border-t pt-3 text-sm">
             <Stat label="AI: life events" value={summary.relevant} />
+            <Stat label="Drafts written" value={summary.drafted} />
             <Stat label="Hidden as not relevant" value={summary.hidden} />
             {summary.analysisFailed > 0 && (
               <Stat label="Analysis failed" value={summary.analysisFailed} />
