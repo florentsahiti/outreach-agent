@@ -16,7 +16,10 @@ const CONCURRENCY = 5; // drafts use the bigger model, so fewer at a time than c
 
 // Safety net for rule 6 of the prompt: a reply to a grieving person must never pitch anything.
 // If the model slips anyway, we throw the draft away instead of showing it to the team.
-const SALES_WORDS = /insur|polic(y|ies)|cover(age)?\b|premium|financ|protect|plan(ning)? ahead/i;
+// \b = whole words only, so "recovering" doesn't match "cover" (it used to, and wrongly discarded
+// get-well wishes). Plain "cover" is left out: "cover the costs" isn't a sales pitch.
+const SALES_WORDS =
+  /\b(insur\w*|polic(y|ies)|coverage|premiums?|financ\w*|protect\w*|plan(ning)? ahead)\b/i;
 
 type DraftInput = Parameters<typeof buildDraftMessage>[0];
 
@@ -40,8 +43,9 @@ export async function draftText(input: DraftInput): Promise<DraftResult> {
       return { ok: false, error: `No valid JSON (${reason})` };
     }
     const content = response.output_parsed.message.trim();
-    if (input.sensitive && SALES_WORDS.test(content)) {
-      return { ok: false, error: "Draft for a sensitive post mentioned insurance; discarded" };
+    const salesWord = input.sensitive ? SALES_WORDS.exec(content)?.[0] : undefined;
+    if (salesWord) {
+      return { ok: false, error: `Draft for a sensitive post used "${salesWord}"; discarded` };
     }
     return { ok: true, model, content };
   } catch (error) {

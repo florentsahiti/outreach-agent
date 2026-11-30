@@ -1,15 +1,20 @@
 import { blueskyAdapter } from "./bluesky";
+import { mastodonAdapter } from "./mastodon";
 import { sampleAdapter } from "./sample";
 import type { RawPost, SearchOptions, SourceAdapter } from "./types";
 
 // Every available source. To add one: create its adapter file and add it here.
 const ADAPTERS: Record<string, SourceAdapter> = {
   [blueskyAdapter.name]: blueskyAdapter,
+  [mastodonAdapter.name]: mastodonAdapter,
   [sampleAdapter.name]: sampleAdapter,
 };
 
 // Sources a user can pick on the search page. "sample" is not listed: it's the fallback.
-export const SELECTABLE_SOURCES = [{ name: "bluesky", label: "Bluesky" }];
+export const SELECTABLE_SOURCES = [
+  { name: "bluesky", label: "Bluesky" },
+  { name: "mastodon", label: "Mastodon" },
+];
 
 export function isSelectableSource(name: string) {
   return SELECTABLE_SOURCES.some((source) => source.name === name);

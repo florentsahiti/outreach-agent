@@ -1,6 +1,7 @@
 import { classifyPosts } from "@/lib/ai/classify";
 import { draftPosts } from "@/lib/ai/draft";
 import { db } from "@/lib/db";
+import { MAX_POST_AGE_DAYS } from "@/lib/leads/constants";
 import { relevantWhere } from "@/lib/leads/queries";
 import { fetchFromSources } from "@/lib/sources";
 import type { RawPost } from "@/lib/sources/types";
@@ -16,7 +17,7 @@ export type SearchInput = {
 
 export type SearchResult = {
   searchId: string;
-  found: number; // unique posts returned by the sources
+  found: number; // unique, recent posts returned by the sources
   new: number; // posts saved for the first time
   duplicates: number; // posts we already had from an earlier search
   usedSample: boolean;
@@ -36,13 +37,19 @@ export function dedupePosts(posts: RawPost[]): RawPost[] {
   return [...unique.values()];
 }
 
+// Keep only posts from the last MAX_POST_AGE_DAYS days (see constants.ts for why).
+export function dropOldPosts(posts: RawPost[], now = Date.now()): RawPost[] {
+  const cutoff = now - MAX_POST_AGE_DAYS * 24 * 60 * 60 * 1000;
+  return posts.filter((post) => post.postedAt.getTime() >= cutoff);
+}
+
 // The whole search pipeline: fetch -> dedupe -> save search + new posts -> AI classify ->
 // AI draft the relevant ones -> counts.
 export async function runSearch({ userId, keywords, sources }: SearchInput): Promise<SearchResult> {
   // 1. Fetch from the sources (network, can take a few seconds). Never throws for a source
   //    failure: it falls back to sample data instead.
   const fetched = await fetchFromSources(sources, keywords, { limit: LIMIT_PER_KEYWORD });
-  const posts = dedupePosts(fetched.posts);
+  const posts = dropOldPosts(dedupePosts(fetched.posts));
   const failedSources = fetched.errors.map((e) => e.source);
 
   // 2. Save in one transaction, so we never end up with a search row but no posts (or the opposite).

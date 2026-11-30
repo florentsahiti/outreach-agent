@@ -18,6 +18,7 @@
     "test:bluesky": "node --import tsx/esm scripts/test-bluesky.mts",
     "test:classify": "tsx scripts/test-classify.ts",
     "test:draft": "tsx scripts/test-draft.ts",
+    "test:mastodon": "tsx scripts/test-mastodon.ts",
     "ai:reclassify": "tsx scripts/reclassify.ts",
     "ai:draft": "tsx scripts/draft-missing.ts"
   },
