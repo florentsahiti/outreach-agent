@@ -5,7 +5,13 @@ import { Suspense } from "react";
 import { LeadList } from "@/components/leads/lead-list";
 import { SearchSummaryBanner } from "@/components/leads/search-summary-banner";
 import { Button } from "@/components/ui/button";
-import { getSearchSummary, listLeads } from "@/lib/leads/queries";
+import { MIN_CONFIDENCE } from "@/lib/leads/constants";
+import {
+  countHiddenLeads,
+  getSearchSummary,
+  listLeads,
+  type SearchSummary,
+} from "@/lib/leads/queries";
 
 export const metadata: Metadata = { title: "Leads · Outreach Agent" };
 
@@ -40,13 +46,21 @@ export default function LeadsPage({ searchParams }: PageProps<"/leads">) {
 }
 
 async function LeadsResults({ searchParams }: Pick<PageProps<"/leads">, "searchParams">) {
-  const { search } = await searchParams;
-  const searchId = typeof search === "string" ? search : undefined;
+  const params = await searchParams;
+  const searchId = typeof params.search === "string" ? params.search : undefined;
+  const showHidden = params.hidden === "1";
 
-  const [summary, leads] = await Promise.all([
+  const [summary, leads, hiddenCount] = await Promise.all([
     searchId ? getSearchSummary(searchId) : null,
-    listLeads({ searchId }),
+    listLeads({ searchId, showHidden }),
+    countHiddenLeads(searchId),
   ]);
+
+  // Same page, with the "show hidden" switch flipped (keeps the ?search= filter).
+  const toggle = new URLSearchParams();
+  if (searchId) toggle.set("search", searchId);
+  if (!showHidden) toggle.set("hidden", "1");
+  const toggleHref = `/leads${toggle.size ? `?${toggle}` : ""}`;
 
   return (
     <>
@@ -57,16 +71,32 @@ async function LeadsResults({ searchParams }: Pick<PageProps<"/leads">, "searchP
       )}
       {summary && <SearchSummaryBanner summary={summary} />}
 
-      <LeadList
-        leads={leads}
-        emptyMessage={
-          summary && summary.found > 0
-            ? "Nothing new in this search: every post was already in your leads."
-            : undefined
-        }
-      />
+      {hiddenCount > 0 && (
+        <div className="flex items-center justify-between gap-4 text-sm text-muted-foreground">
+          <span>
+            {showHidden
+              ? `Showing ${hiddenCount} post${hiddenCount > 1 ? "s" : ""} the AI marked as not relevant or low confidence.`
+              : `${hiddenCount} post${hiddenCount > 1 ? "s" : ""} hidden: not a life event, or confidence below ${MIN_CONFIDENCE * 100}%.`}
+          </span>
+          <Link href={toggleHref} className="shrink-0 underline underline-offset-4">
+            {showHidden ? "Hide them" : "Show hidden"}
+          </Link>
+        </div>
+      )}
+
+      <LeadList leads={leads} emptyMessage={emptyMessage(summary, hiddenCount)} />
     </>
   );
+}
+
+function emptyMessage(summary: SearchSummary | null, hiddenCount: number) {
+  if (summary && summary.new === 0 && summary.found > 0) {
+    return "Nothing new in this search: every post was already in your leads.";
+  }
+  if (hiddenCount > 0) {
+    return 'The AI didn\'t find any life events here. Use "Show hidden" to see every post.';
+  }
+  return undefined;
 }
 
 function ResultsSkeleton() {

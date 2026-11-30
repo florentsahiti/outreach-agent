@@ -1,5 +1,6 @@
 import { ExternalLinkIcon } from "lucide-react";
 
+import { AnalysisBadges } from "@/components/leads/analysis-badges";
 import { Badge } from "@/components/ui/badge";
 import type { LeadListItem } from "@/lib/leads/queries";
 
@@ -43,6 +44,12 @@ export function LeadList({
             </span>
           </div>
           <p className="line-clamp-3 text-sm leading-relaxed">{lead.text}</p>
+          <div className="flex flex-wrap items-center gap-2">
+            <AnalysisBadges analysis={lead.analysis} />
+          </div>
+          {lead.analysis?.reasoning && (
+            <p className="text-xs text-muted-foreground italic">AI: {lead.analysis.reasoning}</p>
+          )}
           <a
             href={lead.url}
             target="_blank"

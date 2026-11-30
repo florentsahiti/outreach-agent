@@ -23,7 +23,7 @@ A tool for a life-insurance sales team. A logged-in user enters keywords or hash
 - Tailwind CSS + shadcn/ui
 - Prisma + PostgreSQL (Neon in production)
 - Better Auth (email + password) for user accounts
-- Anthropic SDK (`@anthropic-ai/sdk`) for classification and drafting
+- OpenAI SDK (`openai`, Responses API + structured outputs) for classification and drafting
 - Zod for validating inputs and AI output
 - `@atproto/api` for Bluesky
 - Deployed on Vercel
@@ -45,7 +45,7 @@ src/
       sample.ts           # seeded demo data, used when APIs fail or in demo mode
       index.ts            # registry of adapters
     ai/
-      client.ts           # Anthropic client
+      client.ts           # OpenAI client
       prompts.ts          # ALL prompts live here, nowhere else
       classify.ts
       draft.ts

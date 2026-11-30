@@ -4,7 +4,7 @@ A tool for a life-insurance sales team. It finds public posts about life events,
 
 ## Tech stack
 
-Next.js (App Router) · TypeScript · Tailwind CSS · shadcn/ui · Prisma + PostgreSQL (Neon) · Better Auth · Anthropic API · Zod · Vercel
+Next.js (App Router) · TypeScript · Tailwind CSS · shadcn/ui · Prisma + PostgreSQL (Neon) · Better Auth · OpenAI API · Zod · Vercel
 
 ## Getting started
 

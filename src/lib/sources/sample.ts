@@ -12,7 +12,7 @@ type SamplePost = {
   text: string;
 };
 
-const SAMPLE_POSTS: SamplePost[] = [
+export const SAMPLE_POSTS: SamplePost[] = [
   // New baby / expecting
   {
     id: "s01",
@@ -109,7 +109,7 @@ const SAMPLE_POSTS: SamplePost[] = [
     handle: "greenthumb-ella.example",
     name: "Ella Fischer",
     hoursAgo: 72,
-    text: "Starting my own landscaping business this spring. Bought the van, got the insurance quotes, now I just need clients. #newbusiness",
+    text: "Launched my own landscaping business this week. Bought the van, got the insurance quotes, now I just need clients. #newbusiness",
   },
 
   // Marriage
@@ -132,7 +132,7 @@ const SAMPLE_POSTS: SamplePost[] = [
     handle: "noor-h.example",
     name: "Noor Haddad",
     hoursAgo: 60,
-    text: "Six months married today. Still figuring out whose turn it is to do the dishes, but we're figuring it out together.",
+    text: "Three weeks married today. Still figuring out whose turn it is to do the dishes, but we're figuring it out together.",
   },
 
   // Other life events
