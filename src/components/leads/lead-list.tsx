@@ -1,9 +1,9 @@
-import { ExternalLinkIcon } from "lucide-react";
+import { ChevronRightIcon } from "lucide-react";
+import Link from "next/link";
 
 import { AnalysisBadges } from "@/components/leads/analysis-badges";
-import { RegenerateDraftButton } from "@/components/leads/regenerate-draft-button";
+import { StatusBadge } from "@/components/leads/status-badge";
 import { Badge } from "@/components/ui/badge";
-import { MIN_CONFIDENCE } from "@/lib/leads/constants";
 import type { LeadListItem } from "@/lib/leads/queries";
 
 const dateFormat = new Intl.DateTimeFormat("en-GB", {
@@ -18,7 +18,7 @@ type LeadListProps = {
   emptyMessage?: string;
 };
 
-// Simple list for now. Phase 7 turns this into the review queue (filters, AI badges, actions).
+// The review queue: one row per post, each opening the review page.
 export function LeadList({
   leads,
   emptyMessage = "No posts here yet. Run a search to find some.",
@@ -34,63 +34,33 @@ export function LeadList({
   return (
     <ul className="divide-y rounded-lg border bg-card">
       {leads.map((lead) => (
-        <li key={lead.id} className="grid gap-2 px-5 py-4">
-          <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm">
-            <span className="font-medium">{lead.authorName ?? lead.authorHandle}</span>
-            <span className="font-mono text-xs text-muted-foreground">@{lead.authorHandle}</span>
-            <Badge variant="outline" className="text-xs font-normal capitalize">
-              {lead.source}
-            </Badge>
-            <span className="ml-auto text-xs text-muted-foreground">
-              {dateFormat.format(lead.postedAt)}
-            </span>
-          </div>
-          <p className="line-clamp-3 text-sm leading-relaxed">{lead.text}</p>
-          <div className="flex flex-wrap items-center gap-2">
-            <AnalysisBadges analysis={lead.analysis} />
-          </div>
-          {lead.analysis?.reasoning && (
-            <p className="text-xs text-muted-foreground italic">AI: {lead.analysis.reasoning}</p>
-          )}
-          {isRelevant(lead) && <DraftPreview lead={lead} />}
-          <a
-            href={lead.url}
-            target="_blank"
-            rel="noopener noreferrer"
-            className="flex w-fit items-center gap-1 text-xs text-muted-foreground hover:text-foreground"
+        <li key={lead.id}>
+          <Link
+            href={`/leads/${lead.id}`}
+            className="group grid gap-2 px-5 py-4 transition-colors hover:bg-secondary/50"
           >
-            Open original post <ExternalLinkIcon className="size-3" />
-          </a>
+            <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm">
+              <span className="font-medium">{lead.authorName ?? lead.authorHandle}</span>
+              <span className="font-mono text-xs text-muted-foreground">@{lead.authorHandle}</span>
+              <Badge variant="outline" className="text-xs font-normal capitalize">
+                {lead.source}
+              </Badge>
+              <span className="ml-auto text-xs text-muted-foreground">
+                {dateFormat.format(lead.postedAt)}
+              </span>
+            </div>
+            <p className="line-clamp-2 text-sm leading-relaxed">{lead.text}</p>
+            <div className="flex flex-wrap items-center gap-2">
+              <StatusBadge status={lead.status} />
+              <AnalysisBadges analysis={lead.analysis} />
+              <span className="ml-auto flex items-center gap-1 text-xs text-muted-foreground group-hover:text-foreground">
+                {lead._count.drafts > 0 ? "Draft ready" : "Review"}
+                <ChevronRightIcon className="size-3.5" />
+              </span>
+            </div>
+          </Link>
         </li>
       ))}
     </ul>
-  );
-}
-
-// Same rule as relevantWhere in queries.ts: only posts that passed classification get drafts.
-function isRelevant({ analysis }: LeadListItem) {
-  return (
-    !!analysis && !analysis.failed && analysis.isLifeEvent && analysis.confidence >= MIN_CONFIDENCE
-  );
-}
-
-// The newest AI draft. Phase 7 makes it editable on the lead page; here it's read-only.
-function DraftPreview({ lead }: { lead: LeadListItem }) {
-  const draft = lead.drafts[0];
-  const versions = lead._count.drafts;
-
-  return (
-    <div className="grid gap-2 rounded-md bg-secondary/60 px-4 py-3">
-      <div className="flex items-center justify-between gap-2 text-xs text-muted-foreground">
-        <span className="font-medium tracking-wide uppercase">Suggested reply</span>
-        {versions > 1 && <span>Version {versions}</span>}
-      </div>
-      {draft ? (
-        <p className="text-sm leading-relaxed whitespace-pre-line">{draft.content}</p>
-      ) : (
-        <p className="text-sm text-muted-foreground">No draft yet.</p>
-      )}
-      <RegenerateDraftButton postId={lead.id} hasDraft={!!draft} />
-    </div>
   );
 }
