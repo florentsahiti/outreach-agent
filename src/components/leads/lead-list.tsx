@@ -1,7 +1,9 @@
 import { ExternalLinkIcon } from "lucide-react";
 
 import { AnalysisBadges } from "@/components/leads/analysis-badges";
+import { RegenerateDraftButton } from "@/components/leads/regenerate-draft-button";
 import { Badge } from "@/components/ui/badge";
+import { MIN_CONFIDENCE } from "@/lib/leads/constants";
 import type { LeadListItem } from "@/lib/leads/queries";
 
 const dateFormat = new Intl.DateTimeFormat("en-GB", {
@@ -50,6 +52,7 @@ export function LeadList({
           {lead.analysis?.reasoning && (
             <p className="text-xs text-muted-foreground italic">AI: {lead.analysis.reasoning}</p>
           )}
+          {isRelevant(lead) && <DraftPreview lead={lead} />}
           <a
             href={lead.url}
             target="_blank"
@@ -61,5 +64,33 @@ export function LeadList({
         </li>
       ))}
     </ul>
+  );
+}
+
+// Same rule as relevantWhere in queries.ts: only posts that passed classification get drafts.
+function isRelevant({ analysis }: LeadListItem) {
+  return (
+    !!analysis && !analysis.failed && analysis.isLifeEvent && analysis.confidence >= MIN_CONFIDENCE
+  );
+}
+
+// The newest AI draft. Phase 7 makes it editable on the lead page; here it's read-only.
+function DraftPreview({ lead }: { lead: LeadListItem }) {
+  const draft = lead.drafts[0];
+  const versions = lead._count.drafts;
+
+  return (
+    <div className="grid gap-2 rounded-md bg-secondary/60 px-4 py-3">
+      <div className="flex items-center justify-between gap-2 text-xs text-muted-foreground">
+        <span className="font-medium tracking-wide uppercase">Suggested reply</span>
+        {versions > 1 && <span>Version {versions}</span>}
+      </div>
+      {draft ? (
+        <p className="text-sm leading-relaxed whitespace-pre-line">{draft.content}</p>
+      ) : (
+        <p className="text-sm text-muted-foreground">No draft yet.</p>
+      )}
+      <RegenerateDraftButton postId={lead.id} hasDraft={!!draft} />
+    </div>
   );
 }

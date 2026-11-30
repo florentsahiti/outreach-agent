@@ -16,6 +16,14 @@ const hiddenWhere: Prisma.PostWhereInput = {
   },
 };
 
+// "Relevant" = passed classification: a life event the AI is sure enough about.
+// Only these posts get an AI draft.
+export const relevantWhere: Prisma.PostWhereInput = {
+  analysis: {
+    is: { failed: false, isLifeEvent: true, confidence: { gte: MIN_CONFIDENCE } },
+  },
+};
+
 export async function getSearchSummary(searchId: string) {
   const search = await db.search.findUnique({
     where: { id: searchId },
@@ -26,9 +34,10 @@ export async function getSearchSummary(searchId: string) {
   });
   if (!search) return null;
 
-  const [hidden, failed] = await Promise.all([
+  const [hidden, failed, drafted] = await Promise.all([
     db.post.count({ where: { searchId, ...hiddenWhere } }),
     db.post.count({ where: { searchId, analysis: { is: { failed: true } } } }),
+    db.post.count({ where: { searchId, drafts: { some: {} } } }),
   ]);
   const newCount = search._count.posts;
 
@@ -47,6 +56,7 @@ export async function getSearchSummary(searchId: string) {
     relevant: newCount - hidden - failed,
     hidden,
     analysisFailed: failed,
+    drafted,
   };
 }
 
@@ -87,6 +97,13 @@ export async function listLeads({ searchId, showHidden = false }: ListLeadsOptio
           failed: true,
         },
       },
+      // Only the newest draft is shown; the count tells how many versions exist.
+      drafts: {
+        orderBy: { createdAt: "desc" },
+        take: 1,
+        select: { id: true, content: true, createdAt: true },
+      },
+      _count: { select: { drafts: true } },
     },
   });
 }

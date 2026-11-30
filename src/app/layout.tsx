@@ -32,7 +32,10 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
       lang="en"
       className={`${geistSans.variable} ${geistMono.variable} ${newsreader.variable} h-full antialiased`}
     >
-      <body className="flex min-h-full flex-col">
+      {/* Browser extensions (password managers, translators...) add attributes to <body> before
+          React loads. suppressHydrationWarning ignores those attribute differences on this one
+          element only; mismatches inside the page are still reported. */}
+      <body className="flex min-h-full flex-col" suppressHydrationWarning>
         {children}
         <Toaster />
       </body>
