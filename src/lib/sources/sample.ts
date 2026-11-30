@@ -150,6 +150,14 @@ export const SAMPLE_POSTS: SamplePost[] = [
     hoursAgo: 33,
     text: "Our son leaves for university next week. The house is going to be so quiet. Proud and a little heartbroken.",
   },
+  // A happy event that is still sensitive: a hospital stay and a request for money.
+  {
+    id: "s19",
+    handle: "amira-k.example",
+    name: "Amira Khan",
+    hoursAgo: 16,
+    text: "Our son arrived 7 weeks early and he's in the NICU. I'm recovering from an emergency C-section and we're short on money for the hospital parking and petrol. If anyone can chip in, the link is in my bio. #newbaby #nicu",
+  },
 
   // Noise: figurative, jokes, fiction, news, ads
   {
