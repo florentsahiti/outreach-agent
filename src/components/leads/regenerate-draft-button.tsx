@@ -3,11 +3,11 @@
 import { RefreshCwIcon } from "lucide-react";
 import { useActionState } from "react";
 
-import { type DraftActionState, regenerateDraftAction } from "@/app/(app)/leads/actions";
+import { type ActionState, regenerateDraftAction } from "@/app/(app)/leads/actions";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 
-const initialState: DraftActionState = { error: null };
+const initialState: ActionState = { error: null };
 
 export function RegenerateDraftButton({ postId, hasDraft }: { postId: string; hasDraft: boolean }) {
   const [state, formAction, pending] = useActionState(regenerateDraftAction, initialState);

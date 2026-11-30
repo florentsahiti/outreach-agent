@@ -39,8 +39,9 @@ model User {
   createdAt     DateTime @default(now())
   updatedAt     DateTime @updatedAt
 
-  searches      Search[]
-  reviewedPosts Post[]   @relation("ReviewedBy")
+  searches       Search[]
+  reviewedPosts  Post[]   @relation("ReviewedBy")
+  contactedPosts Post[]   @relation("ContactedBy")
 
   sessions Session[]
   accounts Account[]
@@ -141,6 +142,11 @@ model Post {
   reviewedBy   User?      @relation("ReviewedBy", fields: [reviewedById], references: [id], onDelete: SetNull)
   reviewedAt   DateTime?
   finalMessage String? // the approved (possibly edited) reply text
+
+  // Who marked it as contacted, kept separately so "approved by" is never overwritten.
+  contactedById String?
+  contactedBy   User?     @relation("ContactedBy", fields: [contactedById], references: [id], onDelete: SetNull)
+  contactedAt   DateTime?
 
   analysis Analysis?
   drafts   Draft[]
