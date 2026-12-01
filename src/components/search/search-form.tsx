@@ -60,7 +60,6 @@ export function SearchForm({ sources }: SearchFormProps) {
             </Label>
           </div>
         ))}
-        <span className="text-xs text-muted-foreground">Official APIs, public posts only</span>
         <Button type="submit" disabled={!canSubmit} className="ml-auto">
           <SearchIcon aria-hidden="true" />
           {pending ? "Searching…" : "Find conversations"}

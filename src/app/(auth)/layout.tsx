@@ -54,9 +54,7 @@ function BrandPanel() {
         </ol>
       </div>
 
-      <p className="relative text-sm text-white/60">
-        Warmline · Public data through official APIs only.
-      </p>
+      <p className="relative text-sm text-white/60">© 2026 Warmline</p>
     </aside>
   );
 }
