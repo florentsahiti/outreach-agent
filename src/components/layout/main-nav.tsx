@@ -1,6 +1,6 @@
 "use client";
 
-import { InboxIcon, SearchIcon } from "lucide-react";
+import { InboxIcon, SearchIcon, UsersIcon } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 
@@ -11,30 +11,43 @@ export const NAV_ITEMS = [
   { href: "/leads", label: "Leads", icon: InboxIcon },
 ];
 
+// Only shown to admins (the server decides, see SidebarNav; the page itself checks too).
+const ADMIN_ITEMS = [{ href: "/admin/team", label: "Team", icon: UsersIcon }];
+
 type Counts = Partial<Record<string, number>>;
 
 // Sidebar links. Highlights the current page and shows a count next to a link (new leads).
 // usePathname() counts as request data on dynamic routes like /leads/[id], so the layout
 // renders this inside <Suspense> with MainNavFallback.
-export function MainNav({ counts = {} }: { counts?: Counts }) {
+export function MainNav({ counts = {}, isAdmin = false }: { counts?: Counts; isAdmin?: boolean }) {
   const pathname = usePathname();
   return (
     <NavLinks
       isActive={(href) => pathname === href || pathname.startsWith(`${href}/`)}
       counts={counts}
+      isAdmin={isAdmin}
     />
   );
 }
 
 // Same links without the highlight or counts, shown for a moment while they load.
 export function MainNavFallback() {
-  return <NavLinks isActive={() => false} counts={{}} />;
+  return <NavLinks isActive={() => false} counts={{}} isAdmin={false} />;
 }
 
-function NavLinks({ isActive, counts }: { isActive: (href: string) => boolean; counts: Counts }) {
+function NavLinks({
+  isActive,
+  counts,
+  isAdmin,
+}: {
+  isActive: (href: string) => boolean;
+  counts: Counts;
+  isAdmin: boolean;
+}) {
+  const items = isAdmin ? [...NAV_ITEMS, ...ADMIN_ITEMS] : NAV_ITEMS;
   return (
     <nav aria-label="Main" className="flex gap-px md:flex-col">
-      {NAV_ITEMS.map(({ href, label, icon: Icon }) => {
+      {items.map(({ href, label, icon: Icon }) => {
         const active = isActive(href);
         const count = counts[href];
         return (

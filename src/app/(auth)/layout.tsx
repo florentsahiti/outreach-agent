@@ -6,7 +6,7 @@ const STEPS = [
   "Copy the reply and send it yourself. Nothing is posted for you.",
 ];
 
-// Shared frame for /login and /signup: a split screen. Left, a blue brand panel that says what
+// The frame for /login: a split screen. Left, a blue brand panel that says what
 // the tool does (and that it never posts for you). Right, the form on white.
 // On phones the blue panel is hidden and the brand sits above the form.
 export default function AuthLayout({ children }: LayoutProps<"/">) {

@@ -2,6 +2,7 @@ import Link from "next/link";
 
 import { LeadStatus } from "@/generated/prisma/enums";
 import { getDashboardCounts } from "@/lib/leads/queries";
+import { getCurrentUser } from "@/lib/session";
 import { cn } from "@/lib/utils";
 
 const TABS: { status: LeadStatus | null; label: string; hint: string }[] = [
@@ -14,6 +15,9 @@ const TABS: { status: LeadStatus | null; label: string; hint: string }[] = [
 // The stat strip at the top of /leads: team-wide counts that double as tabs. Clicking one
 // filters the table to that status; the current one is underlined in blue.
 export async function LeadsDashboard({ active }: { active: LeadStatus | undefined }) {
+  // Check the session HERE, not only in the (app) layout: Next renders a layout and its page
+  // in parallel, so the layout's check doesn't stop this component from reading the database.
+  await getCurrentUser();
   const counts = await getDashboardCounts();
 
   return (

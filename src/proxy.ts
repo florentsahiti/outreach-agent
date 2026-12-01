@@ -15,6 +15,6 @@ export function proxy(request: NextRequest) {
 }
 
 export const config = {
-  // Logged-in pages only. /login, /signup, the home page, /api and static files are not matched.
-  matcher: ["/search/:path*", "/leads/:path*"],
+  // Logged-in pages only. /login, the home page, /api and static files are not matched.
+  matcher: ["/search/:path*", "/leads/:path*", "/admin/:path*"],
 };

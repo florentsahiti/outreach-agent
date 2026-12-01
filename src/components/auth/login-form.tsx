@@ -8,6 +8,7 @@ import { FormField } from "@/components/auth/form-field";
 import { Notice } from "@/components/layout/page";
 import { Button } from "@/components/ui/button";
 import { authClient } from "@/lib/auth-client";
+import { isAdmin } from "@/lib/roles";
 import { loginSchema } from "@/lib/validation/auth";
 
 type FieldErrors = Partial<Record<"email" | "password", string>>;
@@ -33,7 +34,7 @@ export function LoginForm() {
 
     // 2. Ask Better Auth to check the password. On success it sets the session cookie.
     setPending(true);
-    const { error } = await authClient.signIn.email(parsed.data);
+    const { data, error } = await authClient.signIn.email(parsed.data);
     setPending(false);
 
     if (error) {
@@ -47,8 +48,10 @@ export function LoginForm() {
       return;
     }
 
-    // 3. refresh() makes server components re-read the new cookie.
-    router.push("/search");
+    // 3. Admins start on the team dashboard, workers on search. This only picks the first page:
+    //    the admin pages check the role on the server themselves.
+    //    refresh() makes server components re-read the new cookie.
+    router.push(isAdmin(data?.user.role) ? "/admin/team" : "/search");
     router.refresh();
   }
 

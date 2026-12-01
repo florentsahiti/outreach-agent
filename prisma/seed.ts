@@ -19,9 +19,11 @@ async function main() {
     return;
   }
 
-  // Go through Better Auth (not db.user.create) so the password is hashed
-  // and the matching Account row is created exactly like a normal sign-up.
-  await auth.api.signUpEmail({
+  // Go through Better Auth (not db.user.create) so the password is hashed and the matching
+  // Account row is created. Public sign-up is off, so this uses the admin plugin's createUser,
+  // which a server script may call without a session. It becomes a worker; to make someone an
+  // admin, set ADMIN_EMAIL and run npm run admin:promote.
+  await auth.api.createUser({
     body: { email: DEMO_EMAIL, password, name: "Demo Reviewer" },
   });
   console.log(`Created demo user ${DEMO_EMAIL}.`);

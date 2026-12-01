@@ -18,6 +18,7 @@ import {
   listSources,
   type SearchSummary,
 } from "@/lib/leads/queries";
+import { getCurrentUser } from "@/lib/session";
 import { type LeadFilters as Filters, parseLeadFilters } from "@/lib/validation/leads";
 
 export const metadata: Metadata = { title: "Leads · Warmline" };
@@ -61,6 +62,9 @@ async function Dashboard({ searchParams }: { searchParams: SearchParams }) {
 }
 
 async function LeadsResults({ searchParams }: { searchParams: SearchParams }) {
+  // Check the session HERE, not only in the (app) layout: Next renders a layout and its page
+  // in parallel, so the layout's check doesn't stop this component from reading the database.
+  await getCurrentUser();
   const params = await searchParams;
   const filters = parseLeadFilters(params);
   const { searchId, showHidden, page } = filters;

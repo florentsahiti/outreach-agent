@@ -9,11 +9,8 @@ export default function LoginPage() {
   return (
     <AuthCard
       title="Welcome back!"
-      prompt={{
-        text: "Don't have an account?",
-        linkText: "Create a new account.",
-        href: "/signup",
-      }}
+      // No sign-up link: accounts are created by an admin on the Team page.
+      subtitle="No account yet? Ask your team admin to add you."
     >
       <LoginForm />
     </AuthCard>
