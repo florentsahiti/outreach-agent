@@ -10,6 +10,9 @@ const MESSAGES: Partial<Record<LeadStatus, string>> = {
   APPROVED: "Lead approved",
   REJECTED: "Lead rejected",
   CONTACTED: "Marked as contacted",
+  REPLIED: "Marked as replied",
+  WON: "Marked as won",
+  LOST: "Marked as not interested",
 };
 
 type Router = ReturnType<typeof useRouter>;

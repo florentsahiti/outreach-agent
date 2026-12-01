@@ -6,6 +6,7 @@ import { useLayoutEffect, useState } from "react";
 import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
+import { Spinner } from "@/components/ui/spinner";
 import { authClient } from "@/lib/auth-client";
 
 export function LogoutButton() {
@@ -38,9 +39,9 @@ export function LogoutButton() {
       disabled={pending}
       className="h-7 px-2 text-[13px]"
     >
-      <LogOutIcon aria-hidden="true" />
+      {pending ? <Spinner /> : <LogOutIcon aria-hidden="true" />}
       {/* Icon only on phones; the text stays readable to screen readers. */}
-      <span className="max-md:sr-only">{pending ? "Logging out..." : "Log out"}</span>
+      <span className="max-md:sr-only">{pending ? "Logging out…" : "Log out"}</span>
     </Button>
   );
 }

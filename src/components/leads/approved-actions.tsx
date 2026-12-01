@@ -8,8 +8,10 @@ import { toast } from "sonner";
 import { markContactedAction } from "@/app/(app)/leads/actions";
 import { Kbd } from "@/components/layout/kbd";
 import { Notice } from "@/components/layout/page";
+import { useLeadStatus } from "@/components/leads/lead-status";
 import { showStatusToast } from "@/components/leads/status-toast";
 import { Button } from "@/components/ui/button";
+import { Spinner } from "@/components/ui/spinner";
 
 type ApprovedActionsProps = {
   postId: string;
@@ -22,16 +24,28 @@ type ApprovedActionsProps = {
 // and record that they replied. There is deliberately no "send" anywhere.
 export function ApprovedActions({ postId, url, message, canMarkContacted }: ApprovedActionsProps) {
   const router = useRouter();
+  const { setOptimistic } = useLeadStatus();
   const [pending, startTransition] = useTransition();
   const [error, setError] = useState<string | null>(null);
 
-  async function copy() {
+  // Returns whether the reply is on the clipboard (it can fail, e.g. without permission).
+  async function copy(): Promise<boolean> {
     try {
       await navigator.clipboard.writeText(message);
-      toast.success("Reply copied. Paste it as a reply on the post.");
+      return true;
     } catch {
       toast.error("Couldn't copy. Select the text and copy it by hand.");
+      return false;
     }
+  }
+
+  // The main step: copy the reply, then open the post so the agent only has to click Reply
+  // there and paste. Copy goes first: it needs this page to have focus, and opening a tab
+  // takes the focus away. The tab still opens even if copying failed.
+  async function copyAndOpen() {
+    const copied = await copy();
+    window.open(url, "_blank", "noopener,noreferrer");
+    if (copied) toast.success("Reply copied. Click Reply on the post and paste it.");
   }
 
   function markContacted() {
@@ -39,6 +53,7 @@ export function ApprovedActions({ postId, url, message, canMarkContacted }: Appr
     formData.set("postId", postId);
     setError(null);
     startTransition(async () => {
+      setOptimistic({ status: "CONTACTED" }); // shown at once, undone if the server refuses
       const result = await markContactedAction({ error: null }, formData);
       if (result.error || !result.changed) {
         setError(result.error ?? "Something went wrong. Please try again.");
@@ -51,20 +66,25 @@ export function ApprovedActions({ postId, url, message, canMarkContacted }: Appr
   return (
     <div className="flex flex-col gap-3">
       <div className="flex flex-wrap gap-2">
-        <Button type="button" data-shortcut="c" onClick={copy}>
-          <CopyIcon aria-hidden="true" /> Copy reply
-          <Kbd hint className="border-white/30 bg-white/15 text-primary-foreground">
-            C
-          </Kbd>
+        <Button type="button" onClick={copyAndOpen}>
+          <ExternalLinkIcon aria-hidden="true" /> Copy &amp; open post
         </Button>
-        <Button asChild variant="outline">
-          <a href={url} target="_blank" rel="noopener noreferrer">
-            <ExternalLinkIcon aria-hidden="true" /> Open original
-          </a>
+        {/* Backup: copy only (the post panel above has its own "Open original"). */}
+        <Button
+          type="button"
+          variant="outline"
+          data-shortcut="c"
+          onClick={async () => {
+            if (await copy()) toast.success("Reply copied.");
+          }}
+        >
+          <CopyIcon aria-hidden="true" /> Copy reply
+          <Kbd hint>C</Kbd>
         </Button>
         {canMarkContacted && (
           <Button type="button" variant="outline" disabled={pending} onClick={markContacted}>
-            <CheckIcon aria-hidden="true" /> {pending ? "Saving…" : "Mark as contacted"}
+            {pending ? <Spinner /> : <CheckIcon aria-hidden="true" />}
+            {pending ? "Saving…" : "Mark as contacted"}
           </Button>
         )}
       </div>

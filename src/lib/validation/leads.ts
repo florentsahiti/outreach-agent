@@ -21,11 +21,16 @@ export type LeadFilters = z.infer<typeof filtersSchema>;
 
 type Params = Record<string, string | string[] | undefined>;
 
+// The status defaults to NEW (what agents work on), except on a search's results, which show
+// everything that search found. ?status=all shows every status.
+export const ALL_STATUSES = "all";
+
 export function parseLeadFilters(params: Params): LeadFilters {
   const one = (key: string) => (typeof params[key] === "string" ? params[key] : undefined);
+  const status = one("status");
   return filtersSchema.parse({
     searchId: one("search"),
-    status: one("status"),
+    status: status === ALL_STATUSES ? undefined : (status ?? (one("search") ? undefined : "NEW")),
     eventType: one("event"),
     source: one("source"),
     q: one("q"),

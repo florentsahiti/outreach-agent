@@ -14,6 +14,9 @@ enum LeadStatus {
   APPROVED
   REJECTED
   CONTACTED
+  REPLIED // they answered the reply
+  WON // became a client or booked a meeting
+  LOST // answered, but not interested
 }
 
 enum EventType {
@@ -49,6 +52,8 @@ model User {
   searches       Search[]
   reviewedPosts  Post[]   @relation("ReviewedBy")
   contactedPosts Post[]   @relation("ContactedBy")
+  repliedPosts   Post[]   @relation("RepliedBy")
+  closedPosts    Post[]   @relation("ClosedBy")
 
   sessions Session[]
   accounts Account[]
@@ -111,16 +116,19 @@ model Verification {
 
 // One keyword search run by one user.
 model Search {
-  id            String   @id @default(cuid())
+  id            String    @id @default(cuid())
   userId        String
-  user          User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  user          User      @relation(fields: [userId], references: [id], onDelete: Cascade)
   keywords      String[]
   sources       String[] // adapter names, e.g. ["bluesky", "mastodon"]
-  resultCount   Int      @default(0) // unique posts found (new + already stored)
+  resultCount   Int       @default(0) // unique posts found (new + already stored)
   // true when the results are fictional sample data (DEMO_MODE or every real source failed)
-  usedSample    Boolean  @default(false)
-  failedSources String[] @default([]) // sources that errored during this search
-  createdAt     DateTime @default(now())
+  usedSample    Boolean   @default(false)
+  failedSources String[]  @default([]) // sources that errored during this search
+  // When the background AI work (classify + draft) finished. null = still running (or it
+  // stopped; the results page offers a retry after a while).
+  analyzedAt    DateTime?
+  createdAt     DateTime  @default(now())
 
   posts Post[]
 
@@ -157,12 +165,29 @@ model Post {
   contactedBy   User?     @relation("ContactedBy", fields: [contactedById], references: [id], onDelete: SetNull)
   contactedAt   DateTime?
 
+  // Who recorded that the person answered, and when.
+  repliedById String?
+  repliedBy   User?     @relation("RepliedBy", fields: [repliedById], references: [id], onDelete: SetNull)
+  repliedAt   DateTime?
+
+  // Who recorded the outcome (WON or LOST), and when.
+  closedById String?
+  closedBy   User?     @relation("ClosedBy", fields: [closedById], references: [id], onDelete: SetNull)
+  closedAt   DateTime?
+
   analysis Analysis?
   drafts   Draft[]
 
   @@unique([source, externalId])
   @@index([status, postedAt])
   @@index([searchId])
+  // "Contacted before?": other posts by the same person on the same platform.
+  @@index([source, authorHandle])
+  // The Team dashboard groups by who did each step.
+  @@index([reviewedById])
+  @@index([contactedById])
+  @@index([repliedById])
+  @@index([closedById])
 }
 
 // AI classification result. At most one per post.

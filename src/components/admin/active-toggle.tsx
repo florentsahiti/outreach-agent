@@ -5,6 +5,7 @@ import { useActionState } from "react";
 import { type MemberFormState, setActiveAction } from "@/app/(app)/admin/team/actions";
 import { Notice } from "@/components/layout/page";
 import { Button } from "@/components/ui/button";
+import { Spinner } from "@/components/ui/spinner";
 
 const initialState: MemberFormState = { error: null };
 
@@ -43,10 +44,12 @@ export function ActiveToggle({
           disabled={pending}
           className="text-destructive hover:text-destructive"
         >
+          {pending && <Spinner />}
           {pending ? "Deactivating…" : "Deactivate member"}
         </Button>
       ) : (
         <Button type="submit" disabled={pending}>
+          {pending && <Spinner />}
           {pending ? "Reactivating…" : "Reactivate member"}
         </Button>
       )}

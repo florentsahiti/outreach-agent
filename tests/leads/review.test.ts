@@ -6,7 +6,15 @@ const { updateMany, findUnique } = vi.hoisted(() => ({
 }));
 vi.mock("@/lib/db", () => ({ db: { post: { updateMany, findUnique } } }));
 
-import { approveLead, undoStatusChange, UNDO_WINDOW_MS } from "@/lib/leads/review";
+import {
+  ALLOWED_TRANSITIONS,
+  approveLead,
+  closeLead,
+  markReplied,
+  undoPlan,
+  undoStatusChange,
+  UNDO_WINDOW_MS,
+} from "@/lib/leads/review";
 
 const now = new Date("2026-12-01T12:00:00Z");
 
@@ -95,5 +103,58 @@ describe("approveLead", () => {
       ok: false,
       error: "This lead was changed by someone else. Reload the page.",
     });
+  });
+});
+
+describe("reply and outcome steps", () => {
+  it("only allows Contacted -> Replied -> Won or Lost, without skipping", () => {
+    expect(ALLOWED_TRANSITIONS.CONTACTED).toEqual(["REPLIED"]);
+    expect(ALLOWED_TRANSITIONS.REPLIED).toEqual(["WON", "LOST"]);
+    expect(ALLOWED_TRANSITIONS.WON).toEqual([]);
+    expect(ALLOWED_TRANSITIONS.LOST).toEqual([]);
+  });
+
+  it("records who marked it replied, only if it's still Contacted", async () => {
+    findUnique.mockResolvedValue({ status: "CONTACTED", analysis: null });
+    updateMany.mockResolvedValue({ count: 1 });
+
+    expect(await markReplied("p1", "u1")).toEqual({ ok: true });
+    const { where, data } = updateMany.mock.calls[0][0];
+    expect(where).toEqual({ id: "p1", status: "CONTACTED" });
+    expect(data).toMatchObject({ status: "REPLIED", repliedById: "u1" });
+    expect(data.repliedAt).toBeInstanceOf(Date);
+  });
+
+  it("refuses an outcome before the person replied", async () => {
+    findUnique.mockResolvedValue({ status: "CONTACTED", analysis: null });
+
+    const result = await closeLead("p1", "u1", "WON");
+
+    expect(result.ok).toBe(false);
+    expect(updateMany).not.toHaveBeenCalled();
+  });
+
+  it("records who closed it as won", async () => {
+    findUnique.mockResolvedValue({ status: "REPLIED", analysis: null });
+    updateMany.mockResolvedValue({ count: 1 });
+
+    await closeLead("p1", "u1", "WON");
+
+    const { where, data } = updateMany.mock.calls[0][0];
+    expect(where).toEqual({ id: "p1", status: "REPLIED" });
+    expect(data).toMatchObject({ status: "WON", closedById: "u1" });
+  });
+
+  it("undoes each step back to the one before, checking its own who/when pair", () => {
+    const since = { gte: new Date(now.getTime() - UNDO_WINDOW_MS) };
+    expect(undoPlan("REPLIED", "u1", now)).toEqual({
+      where: { repliedById: "u1", repliedAt: since },
+      data: { status: "CONTACTED", repliedById: null, repliedAt: null },
+    });
+    expect(undoPlan("LOST", "u1", now)).toEqual({
+      where: { closedById: "u1", closedAt: since },
+      data: { status: "REPLIED", closedById: null, closedAt: null },
+    });
+    expect(undoPlan("NEW", "u1", now)).toBeNull();
   });
 });

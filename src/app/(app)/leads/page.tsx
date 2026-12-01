@@ -12,6 +12,7 @@ import { SearchSummaryBanner } from "@/components/leads/search-summary-banner";
 import { Button } from "@/components/ui/button";
 import { pluralize } from "@/lib/format";
 import {
+  contactedAuthorKeys,
   countHiddenLeads,
   getSearchSummary,
   listLeads,
@@ -75,6 +76,8 @@ async function LeadsResults({ searchParams }: { searchParams: SearchParams }) {
     countHiddenLeads(filters),
     listSources(),
   ]);
+  // Needs this page's leads, so it runs after the list query.
+  const contactedAuthors = await contactedAuthorKeys(leads);
 
   const pageCount = Math.max(1, Math.ceil(total / pageSize));
   const first = total === 0 ? 0 : (page - 1) * pageSize + 1;
@@ -83,7 +86,7 @@ async function LeadsResults({ searchParams }: { searchParams: SearchParams }) {
   return (
     <>
       {searchId && !summary && <Notice tone="error">That search doesn&apos;t exist.</Notice>}
-      {summary && <SearchSummaryBanner summary={summary} />}
+      {summary && <SearchSummaryBanner summary={summary} now={new Date()} />}
 
       {/* key: remount the form when the URL changes, so the inputs show the current filters. */}
       <LeadFilters
@@ -102,6 +105,7 @@ async function LeadsResults({ searchParams }: { searchParams: SearchParams }) {
 
       <LeadList
         leads={leads}
+        contactedAuthors={contactedAuthors}
         now={new Date()}
         empty={<Empty summary={summary} hiddenCount={hiddenCount} filters={filters} />}
       />

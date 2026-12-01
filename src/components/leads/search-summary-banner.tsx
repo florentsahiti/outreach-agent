@@ -1,11 +1,17 @@
 import Link from "next/link";
 
 import { Notice } from "@/components/layout/page";
+import { AnalysisProgress } from "@/components/leads/analysis-progress";
+import { STALLED_AFTER_MS } from "@/lib/leads/constants";
 import type { SearchSummary } from "@/lib/leads/queries";
 
 // Shown at the top of /leads?search=<id> right after a search: what was searched, what came
 // back, and what the AI did with it. Warnings first (sample data, sources that failed).
-export function SearchSummaryBanner({ summary }: { summary: SearchSummary }) {
+// `now` comes from the page, so one render uses one clock.
+export function SearchSummaryBanner({ summary, now }: { summary: SearchSummary; now: Date }) {
+  const analyzing = !summary.analyzedAt && summary.new > 0;
+  const stalled = analyzing && now.getTime() - summary.createdAt.getTime() > STALLED_AFTER_MS;
+
   return (
     <div className="flex flex-col gap-2">
       {summary.usedSample && (
@@ -37,7 +43,7 @@ export function SearchSummaryBanner({ summary }: { summary: SearchSummary }) {
           <Stat label="Found" value={summary.found} />
           <Stat label="New" value={summary.new} />
           <Stat label="Already stored" value={summary.duplicates} />
-          {summary.new > 0 && (
+          {summary.new > 0 && !analyzing && (
             <>
               <Stat label="Life events" value={summary.relevant} />
               <Stat label="Drafts written" value={summary.drafted} />
@@ -48,6 +54,15 @@ export function SearchSummaryBanner({ summary }: { summary: SearchSummary }) {
             </>
           )}
         </dl>
+        {analyzing && (
+          <AnalysisProgress
+            searchId={summary.id}
+            total={summary.new}
+            analyzed={summary.analyzed}
+            drafted={summary.drafted}
+            stalled={stalled}
+          />
+        )}
         {summary.duplicates > 0 && (
           <p className="text-xs text-muted-foreground">
             Posts that were already stored are not listed again here.{" "}

@@ -17,9 +17,8 @@ export function useElapsedSeconds(active: boolean) {
   return seconds;
 }
 
-// Shown while a search runs (it takes up to a minute). The server doesn't report progress
-// step by step, so this says what's happening overall and how long it's been, instead of
-// pretending to know which step it's on.
+// Shown while a search fetches and saves posts (a few seconds). The slow AI part runs in the
+// background afterwards, with its own progress on the results page (AnalysisProgress).
 export function SearchProgress({ active }: { active: boolean }) {
   const seconds = useElapsedSeconds(active);
   if (!active) return null;
@@ -29,8 +28,8 @@ export function SearchProgress({ active }: { active: boolean }) {
       className="flex flex-col gap-2 rounded-md border border-tint-border bg-tint px-3 py-2.5"
     >
       <p className="text-[13px] text-primary">
-        <span className="font-medium">Searching…</span> Finding public posts, classifying them with
-        AI and drafting replies. Usually under a minute.
+        <span className="font-medium">Searching…</span> Finding public posts. The AI analysis
+        continues on the results page.
         <span className="ml-2 font-mono text-xs tabular-nums">{seconds}s</span>
       </p>
       <div aria-hidden="true" className="h-1 overflow-hidden rounded-full bg-primary/15">

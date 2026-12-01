@@ -5,12 +5,17 @@ import { db } from "@/lib/db";
 //   NEW -> APPROVED  (a person approved the final message)
 //   NEW -> REJECTED  (not worth replying to)
 //   APPROVED -> CONTACTED  (the person posted the reply themselves, outside the app)
-// Nothing else is allowed: you can't approve a rejected lead or "un-contact" one.
+//   CONTACTED -> REPLIED  (the person answered; recorded by hand, the app can't see replies)
+//   REPLIED -> WON | LOST  (became a client / booked a meeting, or not interested)
+// Nothing else is allowed (no skipping steps, no going back except Undo).
 export const ALLOWED_TRANSITIONS: Record<LeadStatus, LeadStatus[]> = {
   NEW: [LeadStatus.APPROVED, LeadStatus.REJECTED],
   APPROVED: [LeadStatus.CONTACTED],
   REJECTED: [],
-  CONTACTED: [],
+  CONTACTED: [LeadStatus.REPLIED],
+  REPLIED: [LeadStatus.WON, LeadStatus.LOST],
+  WON: [],
+  LOST: [],
 };
 
 type ReviewResult = { ok: true } | { ok: false; error: string };
@@ -84,41 +89,65 @@ export async function rejectLead(postId: string, userId: string): Promise<Review
 // How long after a status change its author can still undo it (the toast's "Undo" button).
 export const UNDO_WINDOW_MS = 60_000;
 
-// What each undo goes back to. Approve and reject return to NEW; contacted returns to APPROVED.
-const UNDO_TO: Partial<Record<LeadStatus, LeadStatus>> = {
-  APPROVED: LeadStatus.NEW,
-  REJECTED: LeadStatus.NEW,
-  CONTACTED: LeadStatus.APPROVED,
-};
+type PostUpdate = Parameters<typeof db.post.updateMany>[0];
+
+// How to undo each status: which "who/when" pair proves this user just made the change
+// (the WHERE), and what to write back (the data). Pure, so it's unit tested on its own.
+//   APPROVED / REJECTED -> NEW        (the approved text goes too; drafts keep the AI versions)
+//   CONTACTED           -> APPROVED
+//   REPLIED             -> CONTACTED
+//   WON / LOST          -> REPLIED
+// Approve/reject undo is itself recorded as a review (who, when). For the later steps the
+// who/when pair is simply cleared, since the lead goes back to the step before.
+export function undoPlan(
+  from: LeadStatus,
+  userId: string,
+  now: Date,
+): { where: PostUpdate["where"]; data: PostUpdate["data"] } | null {
+  const since = { gte: new Date(now.getTime() - UNDO_WINDOW_MS) };
+  switch (from) {
+    case LeadStatus.APPROVED:
+    case LeadStatus.REJECTED:
+      return {
+        where: { reviewedById: userId, reviewedAt: since },
+        data: { status: LeadStatus.NEW, finalMessage: null, reviewedById: userId, reviewedAt: now },
+      };
+    case LeadStatus.CONTACTED:
+      return {
+        where: { contactedById: userId, contactedAt: since },
+        data: { status: LeadStatus.APPROVED, contactedById: null, contactedAt: null },
+      };
+    case LeadStatus.REPLIED:
+      return {
+        where: { repliedById: userId, repliedAt: since },
+        data: { status: LeadStatus.CONTACTED, repliedById: null, repliedAt: null },
+      };
+    case LeadStatus.WON:
+    case LeadStatus.LOST:
+      return {
+        where: { closedById: userId, closedAt: since },
+        data: { status: LeadStatus.REPLIED, closedById: null, closedAt: null },
+      };
+    default:
+      return null;
+  }
+}
 
 // Reverts the last status change, but only for the person who made it and only within
 // UNDO_WINDOW_MS. All of that sits in the WHERE of one updateMany, so it can't race with
 // another reviewer: if anything changed meanwhile, nothing matches.
-// The undo is itself a status change, so it records who did it and when (reviewedBy/At).
 export async function undoStatusChange(input: {
   postId: string;
   userId: string;
   from: LeadStatus;
   now?: Date;
 }): Promise<ReviewResult> {
-  const to = UNDO_TO[input.from];
-  if (!to) return { ok: false, error: "This change can't be undone." };
-
-  const now = input.now ?? new Date();
-  const since = new Date(now.getTime() - UNDO_WINDOW_MS);
-  const where =
-    input.from === LeadStatus.CONTACTED
-      ? { contactedById: input.userId, contactedAt: { gte: since } }
-      : { reviewedById: input.userId, reviewedAt: { gte: since } };
-  const data =
-    input.from === LeadStatus.CONTACTED
-      ? { status: to, contactedById: null, contactedAt: null }
-      : // Back to NEW: the approved text goes too, the draft history keeps the AI versions.
-        { status: to, finalMessage: null, reviewedById: input.userId, reviewedAt: now };
+  const plan = undoPlan(input.from, input.userId, input.now ?? new Date());
+  if (!plan) return { ok: false, error: "This change can't be undone." };
 
   const { count } = await db.post.updateMany({
-    where: { id: input.postId, status: input.from, ...where },
-    data,
+    where: { id: input.postId, status: input.from, ...plan.where },
+    data: plan.data,
   });
   return count === 1
     ? { ok: true }
@@ -135,5 +164,36 @@ export async function markContacted(postId: string, userId: string): Promise<Rev
     status: LeadStatus.CONTACTED,
     contactedById: userId,
     contactedAt: new Date(),
+  });
+}
+
+// The person answered the reply on Bluesky / Mastodon. Recorded by hand: the app never reads
+// their messages.
+export async function markReplied(postId: string, userId: string): Promise<ReviewResult> {
+  const lead = await getLead(postId);
+  const allowed = check(lead?.status, LeadStatus.REPLIED);
+  if (!allowed.ok) return allowed;
+
+  return changeStatus(postId, LeadStatus.CONTACTED, {
+    status: LeadStatus.REPLIED,
+    repliedById: userId,
+    repliedAt: new Date(),
+  });
+}
+
+// How the conversation ended: WON (client or meeting booked) or LOST (not interested).
+export async function closeLead(
+  postId: string,
+  userId: string,
+  outcome: typeof LeadStatus.WON | typeof LeadStatus.LOST,
+): Promise<ReviewResult> {
+  const lead = await getLead(postId);
+  const allowed = check(lead?.status, outcome);
+  if (!allowed.ok) return allowed;
+
+  return changeStatus(postId, LeadStatus.REPLIED, {
+    status: outcome,
+    closedById: userId,
+    closedAt: new Date(),
   });
 }

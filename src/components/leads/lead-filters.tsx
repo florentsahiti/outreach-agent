@@ -5,7 +5,7 @@ import { EVENT_LABELS } from "@/components/leads/analysis-badges";
 import { AutoSubmitForm } from "@/components/leads/auto-submit-form";
 import { STATUS_LABELS } from "@/components/leads/status-badge";
 import { EventType, LeadStatus } from "@/generated/prisma/enums";
-import type { LeadFilters as Filters } from "@/lib/validation/leads";
+import { ALL_STATUSES, type LeadFilters as Filters } from "@/lib/validation/leads";
 
 const pill =
   "relative inline-flex h-[30px] items-center rounded-md border border-input bg-card text-[13px] transition-colors duration-100 hover:bg-subtle focus-within:border-primary focus-within:ring-[3px] focus-within:ring-tint";
@@ -22,8 +22,10 @@ export function LeadFilters({
   sources: string[];
   summary: React.ReactNode;
 }) {
+  // New is the default status (outside a search's results), so it doesn't count as a filter.
+  const statusChanged = filters.searchId ? Boolean(filters.status) : filters.status !== "NEW";
   const active = Boolean(
-    filters.status || filters.eventType || filters.source || filters.q || filters.showHidden,
+    statusChanged || filters.eventType || filters.source || filters.q || filters.showHidden,
   );
   return (
     <AutoSubmitForm method="get" action="/leads" className="flex flex-wrap items-center gap-2">
@@ -40,7 +42,13 @@ export function LeadFilters({
         />
       </label>
 
-      <Select label="Status" name="status" value={filters.status}>
+      {/* "All" must be sent as ?status=all here: an empty status means the default (New). */}
+      <Select
+        label="Status"
+        name="status"
+        value={filters.status ?? ALL_STATUSES}
+        allValue={ALL_STATUSES}
+      >
         {Object.values(LeadStatus).map((status) => (
           <option key={status} value={status}>
             {STATUS_LABELS[status]}
@@ -101,8 +109,10 @@ function Select({
   label,
   name,
   value,
+  allValue = "",
   children,
 }: {
+  allValue?: string;
   label: string;
   name: string;
   value: string | undefined;
@@ -117,7 +127,7 @@ function Select({
         defaultValue={value ?? ""}
         className="h-full cursor-pointer appearance-none bg-transparent pr-7 pl-1 font-medium outline-none"
       >
-        <option value="">All</option>
+        <option value={allValue}>All</option>
         {children}
       </select>
       <ChevronDownIcon

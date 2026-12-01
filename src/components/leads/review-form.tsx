@@ -7,8 +7,10 @@ import { useRef, useState, useTransition } from "react";
 import { regenerateDraftAction, reviewAction } from "@/app/(app)/leads/actions";
 import { Kbd } from "@/components/layout/kbd";
 import { Notice } from "@/components/layout/page";
+import { useLeadStatus } from "@/components/leads/lead-status";
 import { showStatusToast } from "@/components/leads/status-toast";
 import { Button } from "@/components/ui/button";
+import { Spinner } from "@/components/ui/spinner";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
@@ -38,6 +40,7 @@ export function ReviewForm({
   nextHref,
 }: ReviewFormProps) {
   const router = useRouter();
+  const { setOptimistic } = useLeadStatus();
   const formRef = useRef<HTMLFormElement>(null);
   const [pending, startTransition] = useTransition();
   const [busy, setBusy] = useState<"approve" | "reject" | "regenerate" | null>(null);
@@ -54,6 +57,12 @@ export function ReviewForm({
     setError(null);
     setBusy(decision);
     startTransition(async () => {
+      // Show the outcome right away; it's undone automatically if the server refuses.
+      setOptimistic(
+        decision === "approve"
+          ? { status: "APPROVED", finalMessage: message.trim() }
+          : { status: "REJECTED" },
+      );
       const result = await reviewAction({ error: null }, formData);
       setBusy(null);
       if (result.error || !result.changed) {
@@ -145,7 +154,7 @@ export function ReviewForm({
 
       <div className="flex flex-wrap items-center gap-2">
         <Button type="submit" data-shortcut="a" disabled={pending || !canApprove}>
-          <CheckIcon aria-hidden="true" />
+          {busy === "approve" ? <Spinner /> : <CheckIcon aria-hidden="true" />}
           {busy === "approve" ? "Approving…" : "Approve"}
           <Kbd hint className="border-white/30 bg-white/15 text-primary-foreground">
             A
@@ -159,10 +168,7 @@ export function ReviewForm({
             disabled={pending}
             onClick={regenerate}
           >
-            <RefreshCwIcon
-              aria-hidden="true"
-              className={cn(busy === "regenerate" && "animate-spin")}
-            />
+            {busy === "regenerate" ? <Spinner /> : <RefreshCwIcon aria-hidden="true" />}
             {busy === "regenerate" ? "Writing…" : hasDraft ? "Regenerate" : "Generate draft"}
             <Kbd hint>G</Kbd>
           </Button>
@@ -174,7 +180,7 @@ export function ReviewForm({
           disabled={pending}
           onClick={() => decide("reject")}
         >
-          <XIcon aria-hidden="true" />
+          {busy === "reject" ? <Spinner /> : <XIcon aria-hidden="true" />}
           {busy === "reject" ? "Rejecting…" : "Reject"}
           <Kbd hint>R</Kbd>
         </Button>

@@ -1,4 +1,12 @@
-import { CheckIcon, SearchIcon, SendIcon, XIcon } from "lucide-react";
+import {
+  CheckIcon,
+  MessageCircleReplyIcon,
+  SearchIcon,
+  SendIcon,
+  ThumbsDownIcon,
+  TrophyIcon,
+  XIcon,
+} from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -94,7 +102,9 @@ async function MemberDetail({ params, searchParams }: PageProps<"/admin/team/[id
         <Stat label="Leads found" value={stats.leadsFound} />
         <Stat label="Approved" value={stats.approved} />
         <Stat label="Rejected" value={stats.rejected} />
-        <Stat label="Contacted" value={stats.contacted} hint="replied to" />
+        <Stat label="Contacted" value={stats.contacted} />
+        <Stat label="Replied" value={stats.replied} />
+        <Stat label="Won" value={stats.won} />
       </StatStrip>
 
       <Panel className="flex flex-col gap-3 p-4 sm:p-5">
@@ -185,8 +195,26 @@ function describe(item: ActivityItem) {
     case "contacted":
       return {
         icon: <SendIcon className={iconClass} aria-hidden="true" />,
-        text: `Replied to ${item.author}`,
+        text: `Sent a reply to ${item.author}`,
         href: `/leads/${item.postId}`,
       };
+    case "replied":
+      return {
+        icon: <MessageCircleReplyIcon className={iconClass} aria-hidden="true" />,
+        text: `${item.author} answered`,
+        href: `/leads/${item.postId}`,
+      };
+    case "closed":
+      return item.won
+        ? {
+            icon: <TrophyIcon className={iconClass} aria-hidden="true" />,
+            text: `Won ${item.author}`,
+            href: `/leads/${item.postId}`,
+          }
+        : {
+            icon: <ThumbsDownIcon className={iconClass} aria-hidden="true" />,
+            text: `${item.author} wasn't interested`,
+            href: `/leads/${item.postId}`,
+          };
   }
 }

@@ -7,9 +7,13 @@ export const STATUS_LABELS: Record<LeadStatus, string> = {
   APPROVED: "Approved",
   REJECTED: "Rejected",
   CONTACTED: "Contacted",
+  REPLIED: "Replied",
+  WON: "Won",
+  LOST: "Not interested",
 };
 
-// Badge colors plus a small dot. Green = approved, blue = contacted, gray = new / rejected.
+// Badge colors plus a small dot. Gray = new / rejected / not interested, green = approved,
+// blue = in conversation (contacted, replied), solid green = won.
 const STATUS_STYLES: Record<LeadStatus, { badge: string; dot: string }> = {
   NEW: { badge: "border-input bg-card text-foreground-soft", dot: "bg-neutral" },
   APPROVED: {
@@ -21,6 +25,12 @@ const STATUS_STYLES: Record<LeadStatus, { badge: string; dot: string }> = {
     dot: "bg-[#a3abb4]",
   },
   CONTACTED: { badge: "border-tint-border bg-tint text-primary", dot: "bg-primary" },
+  REPLIED: { badge: "border-primary/40 bg-tint font-semibold text-primary", dot: "bg-primary" },
+  WON: { badge: "border-success bg-success text-white", dot: "bg-white" },
+  LOST: {
+    badge: "border-[#e1e4e8] bg-secondary text-muted-foreground dark:border-white/10",
+    dot: "bg-[#a3abb4]",
+  },
 };
 
 export function StatusBadge({ status }: { status: LeadStatus }) {

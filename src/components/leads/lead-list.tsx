@@ -3,13 +3,15 @@ import Link from "next/link";
 import { Initials } from "@/components/layout/brand";
 import {
   AnalysisBadges,
+  badgeBase,
   ConfidencePill,
   EventBadge,
   SensitiveBadge,
 } from "@/components/leads/analysis-badges";
 import { StatusBadge } from "@/components/leads/status-badge";
 import { formatAge, formatAgo, initialsOf } from "@/lib/format";
-import type { LeadListItem } from "@/lib/leads/queries";
+import { authorKey, type LeadListItem } from "@/lib/leads/queries";
+import { cn } from "@/lib/utils";
 
 const COLUMNS =
   "grid grid-cols-[minmax(170px,1.1fr)_minmax(220px,2.4fr)_140px_84px_76px_64px_96px] gap-4 px-3.5";
@@ -26,14 +28,17 @@ function displayName(lead: LeadListItem) {
 
 // The review queue. A table on wide screens, cards on phones. Every row opens the review page.
 // `now` is passed in so every "12m ago" on the page uses the same clock.
+// `contactedAuthors`: people already contacted through some lead (see contactedAuthorKeys).
 export function LeadList({
   leads,
   now,
   empty,
+  contactedAuthors,
 }: {
   leads: LeadListItem[];
   now: Date;
   empty: React.ReactNode;
+  contactedAuthors: Set<string>;
 }) {
   if (leads.length === 0) return <>{empty}</>;
 
@@ -55,7 +60,12 @@ export function LeadList({
           </div>
           <div role="rowgroup">
             {leads.map((lead) => (
-              <LeadRow key={lead.id} lead={lead} now={now} />
+              <LeadRow
+                key={lead.id}
+                lead={lead}
+                now={now}
+                contactedBefore={isRepeat(lead, contactedAuthors)}
+              />
             ))}
           </div>
         </div>
@@ -63,14 +73,40 @@ export function LeadList({
 
       <ul className="flex flex-col overflow-hidden rounded-lg border bg-card md:hidden">
         {leads.map((lead) => (
-          <LeadCard key={lead.id} lead={lead} now={now} />
+          <LeadCard
+            key={lead.id}
+            lead={lead}
+            now={now}
+            contactedBefore={isRepeat(lead, contactedAuthors)}
+          />
         ))}
       </ul>
     </>
   );
 }
 
-function LeadRow({ lead, now }: { lead: LeadListItem; now: Date }) {
+// Only worth flagging while a lead could still lead to a message (New or Approved).
+function isRepeat(lead: LeadListItem, contactedAuthors: Set<string>) {
+  return (
+    (lead.status === "NEW" || lead.status === "APPROVED") && contactedAuthors.has(authorKey(lead))
+  );
+}
+
+// Amber like Sensitive: a reason to slow down before writing to this person again.
+function ContactedBeforeBadge() {
+  return (
+    <span
+      title="Someone on the team already contacted this person about another post."
+      className={cn(badgeBase, "border-warning-border bg-warning-soft text-warning-foreground")}
+    >
+      Contacted before
+    </span>
+  );
+}
+
+type RowProps = { lead: LeadListItem; now: Date; contactedBefore: boolean };
+
+function LeadRow({ lead, now, contactedBefore }: RowProps) {
   const name = displayName(lead);
   return (
     <Link
@@ -90,6 +126,7 @@ function LeadRow({ lead, now }: { lead: LeadListItem; now: Date }) {
       </div>
       <div role="cell" className="flex flex-col items-start gap-1">
         <AnalysisSummary lead={lead} />
+        {contactedBefore && <ContactedBeforeBadge />}
       </div>
       <div role="cell">
         {lead.analysis && !lead.analysis.failed && (
@@ -123,7 +160,7 @@ function AnalysisSummary({ lead }: { lead: LeadListItem }) {
   );
 }
 
-function LeadCard({ lead, now }: { lead: LeadListItem; now: Date }) {
+function LeadCard({ lead, now, contactedBefore }: RowProps) {
   const name = displayName(lead);
   return (
     <li className="border-b last:border-b-0">
@@ -141,6 +178,7 @@ function LeadCard({ lead, now }: { lead: LeadListItem; now: Date }) {
           </p>
           <div className="flex flex-wrap items-center gap-2">
             <AnalysisSummary lead={lead} />
+            {contactedBefore && <ContactedBeforeBadge />}
             {lead.analysis && !lead.analysis.failed && (
               <ConfidencePill confidence={lead.analysis.confidence} />
             )}
