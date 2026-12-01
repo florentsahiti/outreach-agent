@@ -38,6 +38,13 @@ describe("parseLeadFilters (URL params are user input)", () => {
     });
   });
 
+  it("shows New by default, every status with ?status=all, and all of a search's results", () => {
+    expect(parseLeadFilters({}).status).toBe("NEW");
+    expect(parseLeadFilters({ status: "all" }).status).toBeUndefined();
+    expect(parseLeadFilters({ search: "s1" }).status).toBeUndefined();
+    expect(parseLeadFilters({ search: "s1", status: "WON" }).status).toBe("WON");
+  });
+
   it("falls back to page 1 for a bad page number", () => {
     for (const page of ["0", "-2", "1.5", "abc", "99999999"]) {
       expect(parseLeadFilters({ page }).page).toBe(1);

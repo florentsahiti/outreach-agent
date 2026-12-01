@@ -26,8 +26,14 @@ describe("buildTeamStats", () => {
       { userId: "u1", status: "CONTACTED", count: 1, last: d("2026-11-22") },
       { userId: "u1", status: "REJECTED", count: 5, last: d("2026-11-21") },
       { userId: "u2", status: "APPROVED", count: 1, last: d("2026-11-10") },
+      { userId: "u2", status: "WON", count: 2, last: d("2026-11-11") },
     ],
     contacted: [{ userId: "u2", count: 1, last: d("2026-11-28") }],
+    replied: [{ userId: "u2", count: 3, last: d("2026-11-29") }],
+    closed: [
+      { userId: "u2", status: "WON", count: 2, last: d("2026-11-30") },
+      { userId: "u2", status: "LOST", count: 1, last: d("2026-11-26") },
+    ],
   });
 
   it("adds up each person's activity", () => {
@@ -37,13 +43,16 @@ describe("buildTeamStats", () => {
       approved: 3, // approved + approved-then-contacted
       rejected: 5,
       contacted: 0,
+      replied: 0,
+      won: 0,
       lastActiveAt: d("2026-11-25"), // the latest of any action
     });
   });
 
-  it("credits approving and contacting to whoever did each", () => {
-    expect(members[1].stats).toMatchObject({ approved: 1, contacted: 1 });
-    expect(members[1].stats.lastActiveAt).toEqual(d("2026-11-28"));
+  it("credits approving, contacting, replies and wins to whoever did each", () => {
+    // A lead now WON was still approved by its reviewer; only WON outcomes count as won.
+    expect(members[1].stats).toMatchObject({ approved: 3, contacted: 1, replied: 3, won: 2 });
+    expect(members[1].stats.lastActiveAt).toEqual(d("2026-11-30"));
   });
 
   it("maps role and deactivated state", () => {
@@ -59,6 +68,8 @@ describe("buildTeamStats", () => {
       found: [],
       reviews: [],
       contacted: [],
+      replied: [],
+      closed: [],
     });
     expect(only.stats.searches).toBe(0);
   });
@@ -67,9 +78,11 @@ describe("buildTeamStats", () => {
     expect(sumStats(members)).toEqual({
       searches: 3,
       leadsFound: 14,
-      approved: 4,
+      approved: 6,
       rejected: 5,
       contacted: 1,
+      replied: 3,
+      won: 2,
     });
   });
 });

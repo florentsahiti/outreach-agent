@@ -23,7 +23,7 @@ export const metadata: Metadata = { title: "Team · Warmline" };
 type SearchParams = PageProps<"/admin/team">["searchParams"];
 
 const COLUMNS =
-  "grid grid-cols-[minmax(220px,2fr)_repeat(5,minmax(72px,1fr))_96px] items-center gap-4 px-3.5";
+  "grid grid-cols-[minmax(220px,2fr)_repeat(7,minmax(64px,1fr))_96px] items-center gap-4 px-3.5";
 
 // /admin/team: what each person did in the chosen period, plus team totals. Admins only;
 // anyone else gets a 404 (requireAdmin). Rows open the member's own page.
@@ -32,7 +32,7 @@ export default function TeamPage({ searchParams }: PageProps<"/admin/team">) {
     <Page>
       <PageHeader
         title="Team"
-        description="What each person found, approved and contacted. Add, edit or deactivate accounts."
+        description="What each person found, approved, contacted and won. Add, edit or deactivate accounts."
         actions={
           <Button asChild size="sm">
             <Link href="/admin/team/new">
@@ -89,11 +89,13 @@ async function TeamDashboard({ searchParams }: { searchParams: SearchParams }) {
         <Stat label="Leads found" value={totals.leadsFound} />
         <Stat label="Approved" value={totals.approved} />
         <Stat label="Rejected" value={totals.rejected} />
-        <Stat label="Contacted" value={totals.contacted} hint="replied to" />
+        <Stat label="Contacted" value={totals.contacted} />
+        <Stat label="Replied" value={totals.replied} />
+        <Stat label="Won" value={totals.won} />
       </StatStrip>
 
       <div className="overflow-x-auto rounded-lg border bg-card">
-        <div role="table" aria-label="Team members" className="min-w-[860px]">
+        <div role="table" aria-label="Team members" className="min-w-[980px]">
           <div
             role="row"
             className={`${COLUMNS} h-[34px] border-b bg-subtle text-xs font-medium text-muted-foreground`}
@@ -105,6 +107,8 @@ async function TeamDashboard({ searchParams }: { searchParams: SearchParams }) {
               "Approved",
               "Rejected",
               "Contacted",
+              "Replied",
+              "Won",
               "Last active",
             ].map((name) => (
               <div key={name} role="columnheader">
@@ -142,13 +146,19 @@ function MemberRow({ member, now, period }: { member: TeamMember; now: Date; per
           <span className="truncate text-xs text-muted-foreground">{member.email}</span>
         </div>
       </div>
-      {[stats.searches, stats.leadsFound, stats.approved, stats.rejected, stats.contacted].map(
-        (value, i) => (
-          <div key={i} role="cell" className="text-[13px] tabular-nums">
-            {value}
-          </div>
-        ),
-      )}
+      {[
+        stats.searches,
+        stats.leadsFound,
+        stats.approved,
+        stats.rejected,
+        stats.contacted,
+        stats.replied,
+        stats.won,
+      ].map((value, i) => (
+        <div key={i} role="cell" className="text-[13px] tabular-nums">
+          {value}
+        </div>
+      ))}
       <div role="cell" className="text-xs text-muted-foreground tabular-nums">
         {stats.lastActiveAt ? formatAgo(stats.lastActiveAt, now) : "–"}
       </div>

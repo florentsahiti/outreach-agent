@@ -6,9 +6,11 @@ import { isAdmin, ROLES, type Role } from "@/lib/roles";
 //   searches   - searches the person ran
 //   leadsFound - posts their searches found first (a post found again later counts once, for
 //                whoever found it first, same as everywhere else in the app)
-//   approved   - leads they approved (still approved, or since marked contacted by anyone)
+//   approved   - leads they approved (whatever happened to the lead afterwards)
 //   rejected   - leads they rejected
 //   contacted  - leads they marked as contacted (they posted the reply themselves)
+//   replied    - leads they marked as "the person answered"
+//   won        - leads they marked as won (client or meeting booked)
 // `since` limits every count to the period (by when the search ran, or when the lead was
 // approved / rejected / contacted). null = all time.
 
@@ -18,6 +20,8 @@ export type MemberStats = {
   approved: number;
   rejected: number;
   contacted: number;
+  replied: number;
+  won: number;
   lastActiveAt: Date | null;
 };
 
@@ -46,6 +50,8 @@ export type ActivityRows = {
   found: { userId: string; count: number }[];
   reviews: { userId: string; status: LeadStatus; count: number; last: Date | null }[];
   contacted: { userId: string; count: number; last: Date | null }[];
+  replied: { userId: string; count: number; last: Date | null }[];
+  closed: { userId: string; status: LeadStatus; count: number; last: Date | null }[];
 };
 
 export const EMPTY_STATS: MemberStats = {
@@ -54,6 +60,8 @@ export const EMPTY_STATS: MemberStats = {
   approved: 0,
   rejected: 0,
   contacted: 0,
+  replied: 0,
+  won: 0,
   lastActiveAt: null,
 };
 
@@ -82,11 +90,12 @@ export function buildTeamStats(users: MemberRow[], rows: ActivityRows): TeamMemb
   for (const row of rows.reviews) {
     const s = get(row.userId);
     if (!s) continue;
-    // Approved and later contacted (by anyone) still counts as approved by the reviewer.
-    if (row.status === LeadStatus.APPROVED || row.status === LeadStatus.CONTACTED) {
-      s.approved += row.count;
-    } else if (row.status === LeadStatus.REJECTED) {
+    // Every status after approval (contacted, replied, won...) still counts as approved by
+    // the reviewer, whoever did the later steps.
+    if (row.status === LeadStatus.REJECTED) {
       s.rejected += row.count;
+    } else {
+      s.approved += row.count;
     }
     s.lastActiveAt = latest(s.lastActiveAt, row.last);
   }
@@ -94,6 +103,18 @@ export function buildTeamStats(users: MemberRow[], rows: ActivityRows): TeamMemb
     const s = get(row.userId);
     if (!s) continue;
     s.contacted += row.count;
+    s.lastActiveAt = latest(s.lastActiveAt, row.last);
+  }
+  for (const row of rows.replied) {
+    const s = get(row.userId);
+    if (!s) continue;
+    s.replied += row.count;
+    s.lastActiveAt = latest(s.lastActiveAt, row.last);
+  }
+  for (const row of rows.closed) {
+    const s = get(row.userId);
+    if (!s) continue;
+    if (row.status === LeadStatus.WON) s.won += row.count;
     s.lastActiveAt = latest(s.lastActiveAt, row.last);
   }
 
@@ -117,8 +138,10 @@ export function sumStats(members: TeamMember[]): Omit<MemberStats, "lastActiveAt
       approved: sum.approved + stats.approved,
       rejected: sum.rejected + stats.rejected,
       contacted: sum.contacted + stats.contacted,
+      replied: sum.replied + stats.replied,
+      won: sum.won + stats.won,
     }),
-    { searches: 0, leadsFound: 0, approved: 0, rejected: 0, contacted: 0 },
+    { searches: 0, leadsFound: 0, approved: 0, rejected: 0, contacted: 0, replied: 0, won: 0 },
   );
 }
 
@@ -131,13 +154,14 @@ const MEMBER_SELECT = {
   createdAt: true,
 } as const;
 
-// Grouped counts, optionally for one user only. Four small queries in parallel instead of
+// Grouped counts, optionally for one user only. Six small queries in parallel instead of
 // one per member.
 async function loadActivity(since: Date | null, userId?: string): Promise<ActivityRows> {
   const after = since ? { gte: since } : undefined;
-  const reviewStatuses = [LeadStatus.APPROVED, LeadStatus.CONTACTED, LeadStatus.REJECTED];
+  // Every status a reviewed lead can have (everything except NEW).
+  const reviewStatuses = Object.values(LeadStatus).filter((s) => s !== LeadStatus.NEW);
 
-  const [searches, found, reviews, contacted] = await Promise.all([
+  const [searches, found, reviews, contacted, replied, closed] = await Promise.all([
     db.search.groupBy({
       by: ["userId"],
       where: { ...(userId ? { userId } : {}), ...(after ? { createdAt: after } : {}) },
@@ -166,6 +190,22 @@ async function loadActivity(since: Date | null, userId?: string): Promise<Activi
       _count: true,
       _max: { contactedAt: true },
     }),
+    db.post.groupBy({
+      by: ["repliedById"],
+      where: { repliedById: userId ?? { not: null }, ...(after ? { repliedAt: after } : {}) },
+      _count: true,
+      _max: { repliedAt: true },
+    }),
+    db.post.groupBy({
+      by: ["closedById", "status"],
+      where: {
+        closedById: userId ?? { not: null },
+        status: { in: [LeadStatus.WON, LeadStatus.LOST] },
+        ...(after ? { closedAt: after } : {}),
+      },
+      _count: true,
+      _max: { closedAt: true },
+    }),
   ]);
 
   return {
@@ -181,6 +221,17 @@ async function loadActivity(since: Date | null, userId?: string): Promise<Activi
       userId: r.contactedById!,
       count: r._count,
       last: r._max.contactedAt,
+    })),
+    replied: replied.map((r) => ({
+      userId: r.repliedById!,
+      count: r._count,
+      last: r._max.repliedAt,
+    })),
+    closed: closed.map((r) => ({
+      userId: r.closedById!,
+      status: r.status,
+      count: r._count,
+      last: r._max.closedAt,
     })),
   };
 }
@@ -205,11 +256,16 @@ export async function getMember(id: string, since: Date | null): Promise<TeamMem
 export type ActivityItem =
   | { kind: "search"; at: Date; keywords: string[]; found: number; searchId: string }
   | { kind: "review"; at: Date; status: LeadStatus; postId: string; author: string }
-  | { kind: "contacted"; at: Date; postId: string; author: string };
+  | { kind: "contacted"; at: Date; postId: string; author: string }
+  | { kind: "replied"; at: Date; postId: string; author: string }
+  | { kind: "closed"; at: Date; won: boolean; postId: string; author: string };
 
-// The member's latest actions, newest first: searches, approvals/rejections, contacts.
+const AUTHOR_SELECT = { id: true, authorName: true, authorHandle: true } as const;
+
+// The member's latest actions, newest first: searches, approvals/rejections, contacts,
+// replies and outcomes.
 export async function getRecentActivity(userId: string, take = 12): Promise<ActivityItem[]> {
-  const [searches, reviews, contacted] = await Promise.all([
+  const [searches, reviews, contacted, replied, closed] = await Promise.all([
     db.search.findMany({
       where: { userId },
       orderBy: { createdAt: "desc" },
@@ -228,7 +284,25 @@ export async function getRecentActivity(userId: string, take = 12): Promise<Acti
       take,
       select: { id: true, contactedAt: true, authorName: true, authorHandle: true },
     }),
+    db.post.findMany({
+      where: { repliedById: userId, repliedAt: { not: null } },
+      orderBy: { repliedAt: "desc" },
+      take,
+      select: { ...AUTHOR_SELECT, repliedAt: true },
+    }),
+    db.post.findMany({
+      where: {
+        closedById: userId,
+        closedAt: { not: null },
+        status: { in: [LeadStatus.WON, LeadStatus.LOST] },
+      },
+      orderBy: { closedAt: "desc" },
+      take,
+      select: { ...AUTHOR_SELECT, closedAt: true, status: true },
+    }),
   ]);
+  const author = (p: { authorName: string | null; authorHandle: string }) =>
+    p.authorName?.trim() || p.authorHandle;
 
   const items: ActivityItem[] = [
     ...searches.map((s) => ({
@@ -241,8 +315,8 @@ export async function getRecentActivity(userId: string, take = 12): Promise<Acti
     ...reviews.map((p) => ({
       kind: "review" as const,
       at: p.reviewedAt!,
-      // A contacted lead was approved first; show it as the approval it was.
-      status: p.status === LeadStatus.CONTACTED ? LeadStatus.APPROVED : p.status,
+      // Any later status (contacted, replied, won...) was an approval first; show it as that.
+      status: p.status === LeadStatus.REJECTED ? LeadStatus.REJECTED : LeadStatus.APPROVED,
       postId: p.id,
       author: p.authorName?.trim() || p.authorHandle,
     })),
@@ -250,7 +324,20 @@ export async function getRecentActivity(userId: string, take = 12): Promise<Acti
       kind: "contacted" as const,
       at: p.contactedAt!,
       postId: p.id,
-      author: p.authorName?.trim() || p.authorHandle,
+      author: author(p),
+    })),
+    ...replied.map((p) => ({
+      kind: "replied" as const,
+      at: p.repliedAt!,
+      postId: p.id,
+      author: author(p),
+    })),
+    ...closed.map((p) => ({
+      kind: "closed" as const,
+      at: p.closedAt!,
+      won: p.status === LeadStatus.WON,
+      postId: p.id,
+      author: author(p),
     })),
   ];
   return items.sort((a, b) => b.at.getTime() - a.at.getTime()).slice(0, take);

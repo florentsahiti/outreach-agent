@@ -8,7 +8,9 @@ import { cn } from "@/lib/utils";
 const TABS: { status: LeadStatus | null; label: string; hint: string }[] = [
   { status: LeadStatus.NEW, label: "New", hint: "to review" },
   { status: LeadStatus.APPROVED, label: "Approved", hint: "ready to send" },
-  { status: LeadStatus.CONTACTED, label: "Contacted", hint: "replied to" },
+  { status: LeadStatus.CONTACTED, label: "Contacted", hint: "awaiting answer" },
+  { status: LeadStatus.REPLIED, label: "Replied", hint: "in conversation" },
+  { status: LeadStatus.WON, label: "Won", hint: "clients" },
   { status: null, label: "All leads", hint: "all time" },
 ];
 
@@ -31,7 +33,8 @@ export async function LeadsDashboard({ active }: { active: LeadStatus | undefine
         return (
           <Link
             key={label}
-            href={status ? `/leads?status=${status}` : "/leads"}
+            // New is the default view; "All leads" needs ?status=all (see parseLeadFilters).
+            href={status === LeadStatus.NEW ? "/leads" : `/leads?status=${status ?? "all"}`}
             aria-current={current ? "page" : undefined}
             className={cn(
               "flex flex-[1_1_160px] flex-col gap-0.5 px-3.5 py-2.5 transition-colors duration-100 hover:bg-subtle",

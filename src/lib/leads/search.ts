@@ -14,28 +14,31 @@ export type SearchInput = {
   sources: string[];
 };
 
-export type SearchResult = {
+export type StartedSearch = {
   searchId: string;
   found: number; // unique, recent posts returned by the sources
   new: number; // posts saved for the first time
-  duplicates: number; // posts we already had from an earlier search
-  usedSample: boolean;
-  failedSources: string[];
-  ai: { classified: number; lifeEvents: number; failed: number };
-  drafts: { drafted: number; failed: number };
 };
 
-// The whole search pipeline: fetch -> dedupe -> save search + new posts -> AI classify ->
-// AI draft the relevant ones -> counts.
-export async function runSearch({ userId, keywords, sources }: SearchInput): Promise<SearchResult> {
-  // 1. Fetch from the sources (network, can take a few seconds). Never throws for a source
-  //    failure: it falls back to sample data instead.
+// A search runs in two parts, so the person isn't stuck waiting ~45 s:
+//   1. startSearch   - fetch -> dedupe -> save the search + new posts (a few seconds).
+//                      The page then redirects to the results right away.
+//   2. analyzeSearch - AI classify -> AI draft the relevant ones -> mark the search analyzed.
+//                      Runs in the background (after() in the search action); the results page
+//                      shows the progress and refreshes until it's done.
+
+export async function startSearch({
+  userId,
+  keywords,
+  sources,
+}: SearchInput): Promise<StartedSearch> {
+  // Fetch from the sources (network, can take a few seconds). Never throws for a source
+  // failure: it falls back to sample data instead.
   const fetched = await fetchFromSources(sources, keywords, { limit: LIMIT_PER_KEYWORD });
   const posts = dropOldPosts(dedupePosts(fetched.posts));
-  const failedSources = fetched.errors.map((e) => e.source);
 
-  // 2. Save in one transaction, so we never end up with a search row but no posts (or the opposite).
-  const { searchId, newPosts } = await db.$transaction(async (tx) => {
+  // Save in one transaction, so we never end up with a search row but no posts (or the opposite).
+  return db.$transaction(async (tx) => {
     const search = await tx.search.create({
       data: {
         userId,
@@ -43,7 +46,9 @@ export async function runSearch({ userId, keywords, sources }: SearchInput): Pro
         sources,
         resultCount: posts.length,
         usedSample: fetched.usedSample,
-        failedSources,
+        failedSources: fetched.errors.map((e) => e.source),
+        // Nothing new means nothing to analyze: finished right away.
+        analyzedAt: posts.length === 0 ? new Date() : null,
       },
     });
 
@@ -52,31 +57,33 @@ export async function runSearch({ userId, keywords, sources }: SearchInput): Pro
     const newPosts = await tx.post.createManyAndReturn({
       data: posts.map((post) => ({ ...post, searchId: search.id })),
       skipDuplicates: true,
-      select: { id: true, text: true, postedAt: true },
+      select: { id: true },
     });
 
-    return { searchId: search.id, newPosts };
+    if (newPosts.length === 0 && posts.length > 0) {
+      await tx.search.update({ where: { id: search.id }, data: { analyzedAt: new Date() } });
+    }
+
+    return { searchId: search.id, found: posts.length, new: newPosts.length };
   });
+}
 
-  // 3. Classify only the new posts (old ones were classified when first found). Outside the
-  //    transaction on purpose: AI calls are slow, and a failed call is saved as "analysis failed".
-  const ai = await classifyPosts(newPosts);
+// The AI part of a search. Safe to run again (the "Retry" button does): it only classifies
+// posts that have no analysis yet, and only drafts relevant posts that have no draft yet.
+// A single post that fails is saved as "analysis failed" / no draft; it never stops the rest.
+export async function analyzeSearch(searchId: string): Promise<void> {
+  // The search's own posts (the ones it found first), not analyzed yet.
+  const toClassify = await db.post.findMany({
+    where: { searchId, analysis: { is: null } },
+    select: { id: true, text: true, postedAt: true },
+  });
+  await classifyPosts(toClassify);
 
-  // 4. Draft a reply only for the new posts that passed classification.
-  const relevant = await db.post.findMany({
-    where: { id: { in: newPosts.map((p) => p.id) }, ...relevantWhere },
+  const toDraft = await db.post.findMany({
+    where: { searchId, ...relevantWhere, drafts: { none: {} } },
     select: { id: true },
   });
-  const drafts = await draftPosts(relevant.map((p) => p.id));
+  await draftPosts(toDraft.map((p) => p.id));
 
-  return {
-    searchId,
-    found: posts.length,
-    new: newPosts.length,
-    duplicates: posts.length - newPosts.length,
-    usedSample: fetched.usedSample,
-    failedSources,
-    ai,
-    drafts,
-  };
+  await db.search.update({ where: { id: searchId }, data: { analyzedAt: new Date() } });
 }

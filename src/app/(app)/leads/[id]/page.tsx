@@ -5,22 +5,28 @@ import { notFound } from "next/navigation";
 import { Suspense } from "react";
 
 import { Initials } from "@/components/layout/brand";
-import { Panel } from "@/components/layout/page";
+import { Notice, Panel } from "@/components/layout/page";
 import {
   AnalysisBadges,
   ConfidencePill,
   EventBadge,
   SensitiveBadge,
 } from "@/components/leads/analysis-badges";
-import { ApprovedActions } from "@/components/leads/approved-actions";
-import { ReviewForm } from "@/components/leads/review-form";
+import { LeadStatusProvider, LiveStatusBadge } from "@/components/leads/lead-status";
+import { ReplyActions } from "@/components/leads/reply-actions";
 import { ReviewQueue } from "@/components/leads/review-queue";
 import { ReviewShortcuts } from "@/components/leads/review-shortcuts";
-import { StatusBadge } from "@/components/leads/status-badge";
 import { Button } from "@/components/ui/button";
 import { formatAgo, initialsOf } from "@/lib/format";
 import { MIN_CONFIDENCE } from "@/lib/leads/constants";
-import { getLead, type LeadDetail, listReviewQueue, type QueueItem } from "@/lib/leads/queries";
+import {
+  getLead,
+  getPriorContact,
+  type LeadDetail,
+  listReviewQueue,
+  type PriorContact,
+  type QueueItem,
+} from "@/lib/leads/queries";
 import { getCurrentUser } from "@/lib/session";
 
 export const metadata: Metadata = { title: "Review lead · Warmline" };
@@ -52,10 +58,11 @@ export default function LeadPage({ params }: PageProps<"/leads/[id]">) {
 async function LeadReview({ params }: Pick<PageProps<"/leads/[id]">, "params">) {
   // Check the session HERE, not only in the (app) layout: Next renders a layout and its page
   // in parallel, so the layout's check doesn't stop this component from reading the database.
-  await getCurrentUser();
+  const user = await getCurrentUser();
   const { id } = await params;
   const [lead, queue] = await Promise.all([getLead(id), listReviewQueue()]);
   if (!lead) notFound();
+  const priorContact = await getPriorContact(lead);
 
   const { prev, next, position } = neighbours(queue, id);
   const name = lead.authorName?.trim() || lead.authorHandle;
@@ -108,8 +115,19 @@ async function LeadReview({ params }: Pick<PageProps<"/leads/[id]">, "params">) 
           </span>
         </header>
 
-        <PostPanel lead={lead} name={name} now={now} />
-        <ReplyPanel lead={lead} now={now} nextHref={next ? `/leads/${next.id}` : "/leads"} />
+        {priorContact && (lead.status === "NEW" || lead.status === "APPROVED") && (
+          <PriorContactNotice prior={priorContact} handle={lead.authorHandle} />
+        )}
+        {/* One shared, optimistic status for the badge and the reply area (lead-status.tsx). */}
+        <LeadStatusProvider status={lead.status} finalMessage={lead.finalMessage}>
+          <PostPanel lead={lead} name={name} now={now} />
+          <ReplyPanel
+            lead={lead}
+            now={now}
+            nextHref={next ? `/leads/${next.id}` : "/leads"}
+            reviewerName={user.name}
+          />
+        </LeadStatusProvider>
       </main>
     </div>
   );
@@ -151,6 +169,21 @@ function StepLink({
         {children}
       </Link>
     </Button>
+  );
+}
+
+// Shown when someone on the team already wrote to this person about another post, so the
+// reviewer can decide whether a second message is welcome (often it isn't).
+function PriorContactNotice({ prior, handle }: { prior: PriorContact; handle: string }) {
+  const who = prior.contactedBy?.name || prior.contactedBy?.email || "a former team member";
+  return (
+    <Notice tone="warning">
+      <strong className="font-semibold">Already contacted.</strong> {who} wrote to @{handle} on{" "}
+      {dateTime.format(prior.contactedAt!)} UTC about another post.{" "}
+      <Link href={`/leads/${prior.id}`} className="font-medium underline underline-offset-2">
+        See that lead
+      </Link>
+    </Notice>
   );
 }
 
@@ -196,7 +229,7 @@ function PostPanel({ lead, name, now }: { lead: LeadDetail; name: string; now: D
           {analysis && !analysis.failed ? <ConfidencePill confidence={analysis.confidence} /> : "–"}
         </Fact>
         <Fact label="Status">
-          <StatusBadge status={lead.status} />
+          <LiveStatusBadge />
         </Fact>
       </dl>
 
@@ -222,7 +255,17 @@ function Fact({ label, children }: { label: string; children: React.ReactNode })
   );
 }
 
-function ReplyPanel({ lead, now, nextHref }: { lead: LeadDetail; now: Date; nextHref: string }) {
+function ReplyPanel({
+  lead,
+  now,
+  nextHref,
+  reviewerName,
+}: {
+  lead: LeadDetail;
+  now: Date;
+  nextHref: string;
+  reviewerName: string;
+}) {
   const draft = lead.drafts[0];
   const sensitive = lead.analysis?.sensitive ?? false;
   // Only posts that passed classification get AI drafts (same rule as relevantWhere).
@@ -247,35 +290,16 @@ function ReplyPanel({ lead, now, nextHref }: { lead: LeadDetail; now: Date; next
         )}
       </div>
 
-      {lead.status === "NEW" && (
-        <ReviewForm
-          key={draft?.id ?? "empty"}
-          postId={lead.id}
-          draft={draft?.content ?? ""}
-          sensitive={sensitive}
-          canDraft={canDraft}
-          hasDraft={!!draft}
-          nextHref={nextHref}
-        />
-      )}
-
-      {(lead.status === "APPROVED" || lead.status === "CONTACTED") && lead.finalMessage && (
-        <>
-          <p className="rounded-md border bg-subtle px-3.5 py-3 text-sm leading-relaxed whitespace-pre-line">
-            {lead.finalMessage}
-          </p>
-          <ApprovedActions
-            postId={lead.id}
-            url={lead.url}
-            message={lead.finalMessage}
-            canMarkContacted={lead.status === "APPROVED"}
-          />
-        </>
-      )}
-
-      {lead.status === "REJECTED" && (
-        <p className="text-[13px] text-muted-foreground">Rejected: no reply for this post.</p>
-      )}
+      <ReplyActions
+        postId={lead.id}
+        url={lead.url}
+        serverStatus={lead.status}
+        draft={draft ? { id: draft.id, content: draft.content } : null}
+        sensitive={sensitive}
+        canDraft={canDraft}
+        nextHref={nextHref}
+        reviewerName={reviewerName}
+      />
 
       <AuditTrail lead={lead} />
 
@@ -289,11 +313,11 @@ function ReplyPanel({ lead, now, nextHref }: { lead: LeadDetail; now: Date; next
   );
 }
 
-// Who did what, and when (reviewedBy/At and contactedBy/At on the Post). Times in UTC.
+// Who did what, and when (the who/when pairs on the Post). Times in UTC.
 function AuditTrail({ lead }: { lead: LeadDetail }) {
   const reviewer = lead.reviewedBy?.email ?? "a deleted user";
   const lines: string[] = [];
-  if (lead.reviewedAt && (lead.status === "APPROVED" || lead.status === "CONTACTED")) {
+  if (lead.reviewedAt && lead.status !== "NEW" && lead.status !== "REJECTED") {
     lines.push(`Approved by ${reviewer} · ${dateTime.format(lead.reviewedAt)} UTC`);
   }
   if (lead.reviewedAt && lead.status === "REJECTED") {
@@ -302,6 +326,15 @@ function AuditTrail({ lead }: { lead: LeadDetail }) {
   if (lead.contactedAt) {
     const who = lead.contactedBy?.email ?? "a deleted user";
     lines.push(`Marked as contacted by ${who} · ${dateTime.format(lead.contactedAt)} UTC`);
+  }
+  if (lead.repliedAt) {
+    const who = lead.repliedBy?.email ?? "a deleted user";
+    lines.push(`Marked as replied by ${who} · ${dateTime.format(lead.repliedAt)} UTC`);
+  }
+  if (lead.closedAt && (lead.status === "WON" || lead.status === "LOST")) {
+    const who = lead.closedBy?.email ?? "a deleted user";
+    const outcome = lead.status === "WON" ? "won" : "not interested";
+    lines.push(`Marked as ${outcome} by ${who} · ${dateTime.format(lead.closedAt)} UTC`);
   }
   if (lines.length === 0) return null;
 

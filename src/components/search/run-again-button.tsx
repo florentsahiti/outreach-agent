@@ -7,6 +7,7 @@ import { toast } from "sonner";
 import { searchAction, type SearchFormState } from "@/app/(app)/search/actions";
 import { useElapsedSeconds } from "@/components/search/search-progress";
 import { Button } from "@/components/ui/button";
+import { Spinner } from "@/components/ui/spinner";
 
 const initialState: SearchFormState = { error: null };
 
@@ -36,7 +37,7 @@ export function RunAgainButton({ keywords, sources }: { keywords: string[]; sour
         disabled={pending}
         className="h-7 px-2 text-[13px]"
       >
-        <RotateCwIcon aria-hidden="true" className={pending ? "animate-spin" : undefined} />
+        {pending ? <Spinner /> : <RotateCwIcon aria-hidden="true" />}
         {pending ? `Searching… ${seconds}s` : "Run again"}
       </Button>
     </form>

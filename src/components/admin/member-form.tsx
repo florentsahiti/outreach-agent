@@ -10,6 +10,7 @@ import {
 } from "@/app/(app)/admin/team/actions";
 import { Notice } from "@/components/layout/page";
 import { Button } from "@/components/ui/button";
+import { Spinner } from "@/components/ui/spinner";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { ROLE_LABELS, ROLES, type Role } from "@/lib/roles";
@@ -81,6 +82,7 @@ export function MemberForm({ member, isSelf = false }: { member?: Member; isSelf
 
       <div>
         <Button type="submit" disabled={pending}>
+          {pending && <Spinner />}
           {pending ? "Saving…" : member ? "Save changes" : "Add member"}
         </Button>
       </div>
@@ -100,6 +102,7 @@ export function PasswordForm({ memberId }: { memberId: string }) {
         </Field>
       </div>
       <Button type="submit" variant="outline" disabled={pending}>
+        {pending && <Spinner />}
         {pending ? "Saving…" : "Set password"}
       </Button>
       {state.error && (

@@ -8,6 +8,7 @@ import { Notice } from "@/components/layout/page";
 import { KeywordInput } from "@/components/search/keyword-input";
 import { SearchProgress } from "@/components/search/search-progress";
 import { Button } from "@/components/ui/button";
+import { Spinner } from "@/components/ui/spinner";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Label } from "@/components/ui/label";
 
@@ -61,7 +62,7 @@ export function SearchForm({ sources }: SearchFormProps) {
           </div>
         ))}
         <Button type="submit" disabled={!canSubmit} className="ml-auto">
-          <SearchIcon aria-hidden="true" />
+          {pending ? <Spinner /> : <SearchIcon aria-hidden="true" />}
           {pending ? "Searching…" : "Find conversations"}
         </Button>
       </fieldset>

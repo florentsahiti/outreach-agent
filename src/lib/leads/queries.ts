@@ -35,10 +35,12 @@ export async function getSearchSummary(searchId: string) {
   });
   if (!search) return null;
 
-  const [hidden, failed, drafted] = await Promise.all([
+  const [hidden, failed, drafted, analyzed, relevantCount] = await Promise.all([
     db.post.count({ where: { searchId, ...hiddenWhere } }),
     db.post.count({ where: { searchId, analysis: { is: { failed: true } } } }),
     db.post.count({ where: { searchId, drafts: { some: {} } } }),
+    db.post.count({ where: { searchId, analysis: { isNot: null } } }),
+    db.post.count({ where: { searchId, ...relevantWhere } }),
   ]);
   const newCount = search._count.posts;
 
@@ -54,10 +56,14 @@ export async function getSearchSummary(searchId: string) {
     new: newCount,
     duplicates: search.resultCount - newCount,
     // AI results for the new posts
-    relevant: newCount - hidden - failed,
+    relevant: relevantCount,
     hidden,
     analysisFailed: failed,
     drafted,
+    // Background AI progress (see analyzeSearch): how many new posts have been classified,
+    // and when it finished (null = still running, or stalled).
+    analyzed,
+    analyzedAt: search.analyzedAt,
   };
 }
 
@@ -153,6 +159,8 @@ export async function getLead(id: string) {
       drafts: { orderBy: { createdAt: "desc" } }, // newest first; [0] is the current draft
       reviewedBy: { select: { email: true } },
       contactedBy: { select: { email: true } },
+      repliedBy: { select: { email: true } },
+      closedBy: { select: { email: true } },
     },
   });
 }
@@ -219,3 +227,47 @@ export async function listReviewQueue(take = 50) {
 }
 
 export type QueueItem = Awaited<ReturnType<typeof listReviewQueue>>[number];
+
+// A person is the same author handle on the same platform. These two queries stop two agents
+// from writing to the same person about two of their posts.
+
+type Author = { source: string; authorHandle: string };
+
+const authorKey = (a: Author) => `${a.source}|${a.authorHandle}`;
+
+// The most recent time this person was already contacted through ANOTHER lead, or null.
+export async function getPriorContact(lead: Author & { id: string }) {
+  return db.post.findFirst({
+    where: {
+      source: lead.source,
+      authorHandle: lead.authorHandle,
+      id: { not: lead.id },
+      contactedAt: { not: null },
+    },
+    orderBy: { contactedAt: "desc" },
+    select: {
+      id: true,
+      contactedAt: true,
+      contactedBy: { select: { name: true, email: true } },
+    },
+  });
+}
+
+export type PriorContact = NonNullable<Awaited<ReturnType<typeof getPriorContact>>>;
+
+// For the leads list: which of these authors were contacted through any lead.
+// Returns keys made by authorKey(); one query for the whole page.
+export async function contactedAuthorKeys(leads: Author[]): Promise<Set<string>> {
+  if (leads.length === 0) return new Set();
+  const rows = await db.post.findMany({
+    where: {
+      contactedAt: { not: null },
+      OR: leads.map(({ source, authorHandle }) => ({ source, authorHandle })),
+    },
+    distinct: ["source", "authorHandle"],
+    select: { source: true, authorHandle: true },
+  });
+  return new Set(rows.map(authorKey));
+}
+
+export { authorKey };

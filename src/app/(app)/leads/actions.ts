@@ -5,7 +5,14 @@ import { z } from "zod";
 
 import { draftPost } from "@/lib/ai/draft";
 import { LeadStatus } from "@/generated/prisma/enums";
-import { approveLead, markContacted, rejectLead, undoStatusChange } from "@/lib/leads/review";
+import {
+  approveLead,
+  closeLead,
+  markContacted,
+  markReplied,
+  rejectLead,
+  undoStatusChange,
+} from "@/lib/leads/review";
 import { getCurrentUser } from "@/lib/session";
 import { reviewMessageSchema } from "@/lib/validation/leads";
 
@@ -92,6 +99,41 @@ export async function markContactedAction(
   return attempt("mark contacted", async () => {
     const result = await markContacted(postId.data, user.id);
     return result.ok ? { error: null, changed: LeadStatus.CONTACTED } : { error: result.error };
+  });
+}
+
+// "They replied" on a contacted lead.
+export async function markRepliedAction(
+  _prev: ActionState,
+  formData: FormData,
+): Promise<ActionState> {
+  const user = await getCurrentUser();
+
+  const postId = postIdSchema.safeParse(formData.get("postId"));
+  if (!postId.success) return { error: "Invalid post" };
+
+  return attempt("mark replied", async () => {
+    const result = await markReplied(postId.data, user.id);
+    return result.ok ? { error: null, changed: LeadStatus.REPLIED } : { error: result.error };
+  });
+}
+
+const outcomeSchema = z.enum([LeadStatus.WON, LeadStatus.LOST]);
+
+// "Won" or "Not interested" on a lead that replied. One action, the outcome comes with it.
+export async function closeLeadAction(
+  _prev: ActionState,
+  formData: FormData,
+): Promise<ActionState> {
+  const user = await getCurrentUser();
+
+  const postId = postIdSchema.safeParse(formData.get("postId"));
+  const outcome = outcomeSchema.safeParse(formData.get("outcome"));
+  if (!postId.success || !outcome.success) return { error: "Invalid request" };
+
+  return attempt("close lead", async () => {
+    const result = await closeLead(postId.data, user.id, outcome.data);
+    return result.ok ? { error: null, changed: outcome.data } : { error: result.error };
   });
 }
 
