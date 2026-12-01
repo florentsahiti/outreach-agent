@@ -4,6 +4,7 @@ import { Suspense } from "react";
 
 import { LeadFilters } from "@/components/leads/lead-filters";
 import { LeadList } from "@/components/leads/lead-list";
+import { LeadsDashboard, LeadsDashboardSkeleton } from "@/components/leads/leads-dashboard";
 import { SearchSummaryBanner } from "@/components/leads/search-summary-banner";
 import { Button } from "@/components/ui/button";
 import { MIN_CONFIDENCE } from "@/lib/leads/constants";
@@ -40,6 +41,11 @@ export default function LeadsPage({ searchParams }: PageProps<"/leads">) {
           </Button>
         </div>
       </div>
+
+      {/* Its own Suspense: the numbers and the list load in parallel, neither waits for the other. */}
+      <Suspense fallback={<LeadsDashboardSkeleton />}>
+        <LeadsDashboard />
+      </Suspense>
 
       <Suspense fallback={<ResultsSkeleton />}>
         <LeadsResults searchParams={searchParams} />
