@@ -9,7 +9,7 @@ posts are real life events and drafts a reply for each one. **A person reviews e
 the app never sends anything by itself.** The reviewer copies the message and posts it from
 their own account.
 
-> **Live demo:** [outreach-agent-brown.vercel.app](https://outreach-agent-brown.vercel.app) (login details are shared privately)
+> Live demo: _added after deployment_
 
 ## How it works
 
