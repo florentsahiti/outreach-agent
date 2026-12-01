@@ -2,6 +2,7 @@
 
 import { redirect } from "next/navigation";
 
+import { checkSearchRateLimit, SEARCH_LIMIT, SEARCH_WINDOW_MINUTES } from "@/lib/leads/rate-limit";
 import { runSearch } from "@/lib/leads/search";
 import { getCurrentUser } from "@/lib/session";
 import { isSelectableSource } from "@/lib/sources";
@@ -23,6 +24,13 @@ export async function searchAction(
   });
   if (!parsed.success) {
     return { error: parsed.error.issues[0]?.message ?? "Invalid search" };
+  }
+
+  const limit = await checkSearchRateLimit(user.id);
+  if (!limit.ok) {
+    return {
+      error: `You've run ${SEARCH_LIMIT} searches in the last ${SEARCH_WINDOW_MINUTES} minutes. Try again in ${limit.retryInMinutes} minute${limit.retryInMinutes > 1 ? "s" : ""}.`,
+    };
   }
 
   let searchId: string;

@@ -16,6 +16,20 @@ export type ActionState = { error: string | null };
 
 const postIdSchema = z.string().min(1).max(100);
 
+// Runs the database part of an action. An unexpected error (database down...) becomes a message
+// next to the button instead of crashing the page. getCurrentUser() stays OUTSIDE this on
+// purpose: its redirect to /login works by throwing, and must not be caught.
+async function attempt(label: string, work: () => Promise<ActionState>): Promise<ActionState> {
+  try {
+    const state = await work();
+    if (!state.error) refresh(); // re-render the page with the new data
+    return state;
+  } catch (error) {
+    console.error(`[leads] ${label} failed:`, error);
+    return { error: "Something went wrong. Please try again." };
+  }
+}
+
 // "Regenerate draft" (or "Generate draft" when there is none yet). Always creates a NEW Draft
 // row, so the earlier versions stay in the history.
 export async function regenerateDraftAction(
@@ -27,11 +41,10 @@ export async function regenerateDraftAction(
   const postId = postIdSchema.safeParse(formData.get("postId"));
   if (!postId.success) return { error: "Invalid post" };
 
-  const result = await draftPost(postId.data);
-  if (!result.ok) return { error: "Couldn't write a draft. Please try again." };
-
-  refresh(); // re-render the page so the new draft shows up
-  return { error: null };
+  return attempt("regenerate draft", async () => {
+    const result = await draftPost(postId.data);
+    return { error: result.ok ? null : "Couldn't write a draft. Please try again." };
+  });
 }
 
 // One form, two buttons: the clicked button's name="decision" says approve or reject.
@@ -42,26 +55,27 @@ export async function reviewAction(_prev: ActionState, formData: FormData): Prom
   if (!postId.success) return { error: "Invalid post" };
 
   const decision = formData.get("decision");
-  let result;
   if (decision === "approve") {
     const message = reviewMessageSchema.safeParse(formData.get("message"));
     if (!message.success) return { error: message.error.issues[0]?.message ?? "Invalid message" };
 
-    result = await approveLead({
-      postId: postId.data,
-      userId: user.id,
-      message: message.data,
-      confirmedSensitive: formData.get("confirmSensitive") === "on",
+    return attempt("approve", async () => {
+      const result = await approveLead({
+        postId: postId.data,
+        userId: user.id,
+        message: message.data,
+        confirmedSensitive: formData.get("confirmSensitive") === "on",
+      });
+      return { error: result.ok ? null : result.error };
     });
-  } else if (decision === "reject") {
-    result = await rejectLead(postId.data, user.id);
-  } else {
-    return { error: "Unknown action" };
   }
-
-  if (!result.ok) return { error: result.error };
-  refresh();
-  return { error: null };
+  if (decision === "reject") {
+    return attempt("reject", async () => {
+      const result = await rejectLead(postId.data, user.id);
+      return { error: result.ok ? null : result.error };
+    });
+  }
+  return { error: "Unknown action" };
 }
 
 export async function markContactedAction(
@@ -73,8 +87,8 @@ export async function markContactedAction(
   const postId = postIdSchema.safeParse(formData.get("postId"));
   if (!postId.success) return { error: "Invalid post" };
 
-  const result = await markContacted(postId.data, user.id);
-  if (!result.ok) return { error: result.error };
-  refresh();
-  return { error: null };
+  return attempt("mark contacted", async () => {
+    const result = await markContacted(postId.data, user.id);
+    return { error: result.ok ? null : result.error };
+  });
 }

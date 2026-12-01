@@ -147,3 +147,23 @@ export async function getLead(id: string) {
 export type LeadDetail = NonNullable<Awaited<ReturnType<typeof getLead>>>;
 
 export type LeadListItem = Awaited<ReturnType<typeof listLeads>>[number];
+
+// Team-wide numbers for the dashboard header on /leads. Status counts leave out hidden posts
+// (the AI said "not relevant"), so NEW means "waiting for a person". Event counts are the
+// relevant leads only.
+export async function getDashboardCounts() {
+  const [byStatus, byEvent] = await Promise.all([
+    db.post.groupBy({ by: ["status"], where: { NOT: hiddenWhere }, _count: true }),
+    db.analysis.groupBy({
+      by: ["eventType"],
+      where: { failed: false, isLifeEvent: true, confidence: { gte: MIN_CONFIDENCE } },
+      _count: true,
+    }),
+  ]);
+  return {
+    status: Object.fromEntries(byStatus.map((row) => [row.status, row._count])),
+    event: Object.fromEntries(byEvent.map((row) => [row.eventType, row._count])),
+  };
+}
+
+export type DashboardCounts = Awaited<ReturnType<typeof getDashboardCounts>>;
