@@ -1,24 +1,18 @@
 import type { Metadata } from "next";
-import Link from "next/link";
 
+import { AuthCard } from "@/components/auth/auth-card";
 import { SignupForm } from "@/components/auth/signup-form";
 
-export const metadata: Metadata = { title: "Sign up · Outreach Agent" };
+export const metadata: Metadata = { title: "Create account · Warmline" };
 
 export default function SignupPage() {
   return (
-    <>
-      <h1 className="font-serif text-2xl tracking-tight">Create an account</h1>
-      <p className="mt-1 mb-6 text-sm text-muted-foreground">
-        Everyone on the team sees the same leads.
-      </p>
+    <AuthCard
+      title="Create account"
+      subtitle="Everyone on the team sees the same leads."
+      footer={{ text: "Already have an account?", linkText: "Log in", href: "/login" }}
+    >
       <SignupForm />
-      <p className="mt-6 text-sm text-muted-foreground">
-        Already have an account?{" "}
-        <Link href="/login" className="text-foreground underline underline-offset-4">
-          Log in
-        </Link>
-      </p>
-    </>
+    </AuthCard>
   );
 }

@@ -11,6 +11,7 @@ describe("parseLeadFilters (URL params are user input)", () => {
         source: "mastodon",
         q: " house ",
         hidden: "1",
+        page: "3",
       }),
     ).toEqual({
       searchId: undefined,
@@ -19,6 +20,7 @@ describe("parseLeadFilters (URL params are user input)", () => {
       source: "mastodon",
       q: "house",
       showHidden: true,
+      page: 3,
     });
   });
 
@@ -32,7 +34,14 @@ describe("parseLeadFilters (URL params are user input)", () => {
       source: undefined,
       q: undefined,
       showHidden: false,
+      page: 1,
     });
+  });
+
+  it("falls back to page 1 for a bad page number", () => {
+    for (const page of ["0", "-2", "1.5", "abc", "99999999"]) {
+      expect(parseLeadFilters({ page }).page).toBe(1);
+    }
   });
 });
 

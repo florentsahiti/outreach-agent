@@ -51,7 +51,7 @@ export function ReviewForm({ postId, draft, sensitive }: ReviewFormProps) {
       </div>
 
       {sensitive && (
-        <div className="grid gap-3 rounded-md bg-[#fdebec] px-4 py-3 text-sm text-[#9f2f2d]">
+        <div className="grid gap-3 rounded-md border border-warning-border bg-warning-soft px-3.5 py-3 text-[13px] text-warning-foreground">
           <p className="flex gap-2">
             <TriangleAlertIcon className="mt-0.5 size-4 shrink-0" />
             <span>
@@ -68,7 +68,7 @@ export function ReviewForm({ postId, draft, sensitive }: ReviewFormProps) {
             />
             {/* Plain hidden input so the server gets the confirmation with the form. */}
             {confirmed && <input type="hidden" name="confirmSensitive" value="on" />}
-            <Label htmlFor="confirmSensitive" className="text-[#9f2f2d]">
+            <Label htmlFor="confirmSensitive" className="text-[13px] text-warning-foreground">
               I&apos;ve read the post and this reply contains no sales message.
             </Label>
           </div>

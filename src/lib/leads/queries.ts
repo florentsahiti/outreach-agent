@@ -63,16 +63,29 @@ export async function getSearchSummary(searchId: string) {
 
 export type SearchSummary = NonNullable<Awaited<ReturnType<typeof getSearchSummary>>>;
 
-// Newest posts first, narrowed by the filters from the URL (see validation/leads.ts).
+export const LEADS_PAGE_SIZE = 25;
+
+// One page of leads, newest first, narrowed by the filters from the URL (see
+// validation/leads.ts), plus how many match in total (for "Showing 1-25 of 31" and paging).
 export async function listLeads(filters: LeadFilters) {
   const where: Prisma.PostWhereInput = {
     AND: [filterWhere(filters), filters.showHidden ? {} : { NOT: hiddenWhere }],
   };
 
+  const [leads, total] = await Promise.all([
+    findLeads(where, (filters.page - 1) * LEADS_PAGE_SIZE),
+    db.post.count({ where }),
+  ]);
+  return { leads, total, pageSize: LEADS_PAGE_SIZE };
+}
+
+function findLeads(where: Prisma.PostWhereInput, skip: number) {
   return db.post.findMany({
     where,
-    orderBy: { postedAt: "desc" },
-    take: 100,
+    // id as a tie-breaker, so paging is stable when two posts share a timestamp.
+    orderBy: [{ postedAt: "desc" }, { id: "desc" }],
+    skip,
+    take: LEADS_PAGE_SIZE,
     select: {
       id: true,
       source: true,
@@ -146,24 +159,43 @@ export async function getLead(id: string) {
 
 export type LeadDetail = NonNullable<Awaited<ReturnType<typeof getLead>>>;
 
-export type LeadListItem = Awaited<ReturnType<typeof listLeads>>[number];
+export type LeadListItem = Awaited<ReturnType<typeof findLeads>>[number];
 
-// Team-wide numbers for the dashboard header on /leads. Status counts leave out hidden posts
-// (the AI said "not relevant"), so NEW means "waiting for a person". Event counts are the
-// relevant leads only.
+// Team-wide numbers for the stat strip on /leads. Hidden posts (the AI said "not relevant")
+// are left out, so NEW means "waiting for a person".
 export async function getDashboardCounts() {
-  const [byStatus, byEvent] = await Promise.all([
-    db.post.groupBy({ by: ["status"], where: { NOT: hiddenWhere }, _count: true }),
-    db.analysis.groupBy({
-      by: ["eventType"],
-      where: { failed: false, isLifeEvent: true, confidence: { gte: MIN_CONFIDENCE } },
-      _count: true,
-    }),
-  ]);
-  return {
-    status: Object.fromEntries(byStatus.map((row) => [row.status, row._count])),
-    event: Object.fromEntries(byEvent.map((row) => [row.eventType, row._count])),
-  };
+  const byStatus = await db.post.groupBy({
+    by: ["status"],
+    where: { NOT: hiddenWhere },
+    _count: true,
+  });
+  const status = Object.fromEntries(byStatus.map((row) => [row.status, row._count]));
+  const total = byStatus.reduce((sum, row) => sum + row._count, 0);
+  return { status, total };
 }
 
 export type DashboardCounts = Awaited<ReturnType<typeof getDashboardCounts>>;
+
+// Leads waiting for a person: NEW and not hidden by the AI. Shown next to "Leads" in the sidebar.
+export async function countNewLeads() {
+  return db.post.count({ where: { status: "NEW", NOT: hiddenWhere } });
+}
+
+// The user's own latest searches, for "Recent searches" on the search page.
+export async function listRecentSearches(userId: string, take = 5) {
+  return db.search.findMany({
+    where: { userId },
+    orderBy: { createdAt: "desc" },
+    take,
+    select: {
+      id: true,
+      keywords: true,
+      sources: true,
+      usedSample: true,
+      createdAt: true,
+      _count: { select: { posts: true } }, // posts this search found first
+    },
+  });
+}
+
+export type RecentSearch = Awaited<ReturnType<typeof listRecentSearches>>[number];

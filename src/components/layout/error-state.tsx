@@ -16,7 +16,7 @@ export function ErrorState({ error, retry }: { error: unknown; retry: () => void
 
   return (
     <main className="mx-auto grid w-full max-w-xl flex-1 content-center gap-4 px-6 py-24 text-center">
-      <h1 className="font-serif text-3xl tracking-tight">Something went wrong</h1>
+      <h1 className="text-xl font-semibold tracking-[-0.01em]">Something went wrong</h1>
       <p className="text-sm text-muted-foreground">
         The page couldn&apos;t load. This is usually temporary, so try again in a moment.
       </p>
