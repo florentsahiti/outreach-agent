@@ -7,25 +7,40 @@ type FormFieldProps = {
   type?: string;
   autoComplete?: string;
   error?: string;
+  hint?: string;
 };
 
-// Label + input + error message, wired together for screen readers (aria-invalid, aria-describedby).
-export function FormField({ name, label, type = "text", autoComplete, error }: FormFieldProps) {
-  const errorId = `${name}-error`;
+// Label + input + error (or hint) under it, wired together for screen readers
+// (aria-invalid, aria-describedby). The error replaces the hint when there is one.
+export function FormField({
+  name,
+  label,
+  type = "text",
+  autoComplete,
+  error,
+  hint,
+}: FormFieldProps) {
+  const noteId = `${name}-note`;
+  const note = error ?? hint;
   return (
-    <div className="grid gap-1.5">
-      <Label htmlFor={name}>{label}</Label>
+    <div className="flex flex-col gap-[5px]">
+      <Label htmlFor={name} className="text-[13px]">
+        {label}
+      </Label>
       <Input
         id={name}
         name={name}
         type={type}
         autoComplete={autoComplete}
         aria-invalid={Boolean(error)}
-        aria-describedby={error ? errorId : undefined}
+        aria-describedby={note ? noteId : undefined}
       />
-      {error && (
-        <p id={errorId} className="text-sm text-destructive">
-          {error}
+      {note && (
+        <p
+          id={noteId}
+          className={error ? "text-xs text-destructive" : "text-xs text-muted-foreground"}
+        >
+          {note}
         </p>
       )}
     </div>

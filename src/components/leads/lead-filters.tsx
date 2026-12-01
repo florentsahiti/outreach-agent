@@ -1,90 +1,129 @@
+import { ChevronDownIcon, SearchIcon } from "lucide-react";
 import Link from "next/link";
 
 import { EVENT_LABELS } from "@/components/leads/analysis-badges";
+import { AutoSubmitForm } from "@/components/leads/auto-submit-form";
 import { STATUS_LABELS } from "@/components/leads/status-badge";
-import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
 import { EventType, LeadStatus } from "@/generated/prisma/enums";
 import type { LeadFilters as Filters } from "@/lib/validation/leads";
 
-const selectClass =
-  "h-9 rounded-md border border-input bg-transparent px-3 text-sm shadow-xs outline-none focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50";
+const pill =
+  "relative inline-flex h-[30px] items-center rounded-md border border-input bg-card text-[13px] transition-colors duration-100 hover:bg-subtle focus-within:border-primary focus-within:ring-[3px] focus-within:ring-tint";
 
-// A plain GET form: submitting it just changes the URL (?status=NEW&event=...), and the server
-// page reads the filters from there. No client JavaScript or state needed.
-export function LeadFilters({ filters, sources }: { filters: Filters; sources: string[] }) {
+// The filter bar above the table. A GET form: changing a filter changes the URL
+// (?status=NEW&event=...) and the server page reads the filters from there, so a filtered
+// view can be bookmarked. Changing a filter always goes back to page 1 (no page field here).
+export function LeadFilters({
+  filters,
+  sources,
+  summary,
+}: {
+  filters: Filters;
+  sources: string[];
+  summary: React.ReactNode;
+}) {
+  const active = Boolean(
+    filters.status || filters.eventType || filters.source || filters.q || filters.showHidden,
+  );
   return (
-    <form method="get" action="/leads" className="flex flex-wrap items-end gap-3">
+    <AutoSubmitForm method="get" action="/leads" className="flex flex-wrap items-center gap-2">
       {filters.searchId && <input type="hidden" name="search" value={filters.searchId} />}
 
-      <Field label="Search">
-        <Input
+      <label className={`${pill} flex-[0_1_220px] gap-1.5 px-2`}>
+        <SearchIcon className="size-3.5 shrink-0 text-muted-foreground" aria-hidden="true" />
+        <span className="sr-only">Filter leads</span>
+        <input
           name="q"
           defaultValue={filters.q}
-          placeholder="Text or author"
-          className="h-9 w-48"
+          placeholder="Filter by name or text"
+          className="w-full bg-transparent outline-none placeholder:text-muted-foreground"
         />
-      </Field>
-      <Field label="Status">
-        <select name="status" defaultValue={filters.status ?? ""} className={selectClass}>
-          <option value="">All</option>
-          {Object.values(LeadStatus).map((status) => (
-            <option key={status} value={status}>
-              {STATUS_LABELS[status]}
-            </option>
-          ))}
-        </select>
-      </Field>
-      <Field label="Event">
-        <select name="event" defaultValue={filters.eventType ?? ""} className={selectClass}>
-          <option value="">All</option>
-          {Object.values(EventType).map((type) => (
-            <option key={type} value={type}>
-              {EVENT_LABELS[type]}
-            </option>
-          ))}
-        </select>
-      </Field>
-      <Field label="Source">
-        <select name="source" defaultValue={filters.source ?? ""} className={selectClass}>
-          <option value="">All</option>
-          {sources.map((source) => (
-            <option key={source} value={source} className="capitalize">
-              {source}
-            </option>
-          ))}
-        </select>
-      </Field>
-      <label className="flex h-9 items-center gap-2 text-sm">
+      </label>
+
+      <Select label="Status" name="status" value={filters.status}>
+        {Object.values(LeadStatus).map((status) => (
+          <option key={status} value={status}>
+            {STATUS_LABELS[status]}
+          </option>
+        ))}
+      </Select>
+      <Select label="Event" name="event" value={filters.eventType}>
+        {Object.values(EventType).map((type) => (
+          <option key={type} value={type}>
+            {EVENT_LABELS[type]}
+          </option>
+        ))}
+      </Select>
+      <Select label="Source" name="source" value={filters.source}>
+        {sources.map((source) => (
+          <option key={source} value={source}>
+            {source.charAt(0).toUpperCase() + source.slice(1)}
+          </option>
+        ))}
+      </Select>
+
+      <label
+        title="Posts the AI marked as not a life event, or with confidence under 60%"
+        className="inline-flex cursor-pointer items-center gap-2 text-[13px] text-foreground-soft"
+      >
         <input
           type="checkbox"
           name="hidden"
           value="1"
           defaultChecked={filters.showHidden}
-          className="size-4 accent-foreground"
+          className="size-4 accent-primary"
         />
-        Show hidden / low confidence
+        Show hidden
       </label>
 
-      <div className="flex gap-2">
-        <Button type="submit" size="sm" className="h-9">
-          Apply
-        </Button>
-        <Button asChild type="button" variant="ghost" size="sm" className="h-9">
-          <Link href={filters.searchId ? `/leads?search=${filters.searchId}` : "/leads"}>
-            Clear
-          </Link>
-        </Button>
-      </div>
-    </form>
+      {active && (
+        <Link
+          href={filters.searchId ? `/leads?search=${filters.searchId}` : "/leads"}
+          className="text-[13px] font-medium text-primary hover:text-primary-hover"
+        >
+          Clear filters
+        </Link>
+      )}
+
+      {/* Lets keyboard users apply the text filter; selects apply on their own. */}
+      <button type="submit" className="sr-only">
+        Apply filters
+      </button>
+
+      <span className="ml-auto text-xs text-muted-foreground tabular-nums">{summary}</span>
+    </AutoSubmitForm>
   );
 }
 
-function Field({ label, children }: { label: string; children: React.ReactNode }) {
+// A native <select> dressed as "Status: New ⌄". Native keeps it accessible and JS-free;
+// the visible text comes from the select itself (its background is transparent).
+function Select({
+  label,
+  name,
+  value,
+  children,
+}: {
+  label: string;
+  name: string;
+  value: string | undefined;
+  children: React.ReactNode;
+}) {
   return (
-    <label className="grid gap-1.5 text-xs text-muted-foreground">
-      {label}
-      {children}
+    <label className={`${pill} pl-2.5`}>
+      <span className="text-muted-foreground">{label}:</span>
+      <select
+        aria-label={label}
+        name={name}
+        defaultValue={value ?? ""}
+        className="h-full cursor-pointer appearance-none bg-transparent pr-7 pl-1 font-medium outline-none"
+      >
+        <option value="">All</option>
+        {children}
+      </select>
+      <ChevronDownIcon
+        className="pointer-events-none absolute right-2 size-3.5 text-muted-foreground"
+        aria-hidden="true"
+      />
     </label>
   );
 }

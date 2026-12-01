@@ -1,66 +1,172 @@
-import { ChevronRightIcon } from "lucide-react";
 import Link from "next/link";
 
-import { AnalysisBadges } from "@/components/leads/analysis-badges";
+import { Initials } from "@/components/layout/brand";
+import {
+  AnalysisBadges,
+  ConfidencePill,
+  EventBadge,
+  SensitiveBadge,
+} from "@/components/leads/analysis-badges";
 import { StatusBadge } from "@/components/leads/status-badge";
-import { Badge } from "@/components/ui/badge";
+import { formatAge, formatAgo, initialsOf } from "@/lib/format";
 import type { LeadListItem } from "@/lib/leads/queries";
 
-const dateFormat = new Intl.DateTimeFormat("en-GB", {
-  day: "numeric",
-  month: "short",
-  hour: "2-digit",
-  minute: "2-digit",
-});
+const COLUMNS =
+  "grid grid-cols-[minmax(170px,1.1fr)_minmax(220px,2.4fr)_140px_84px_76px_64px_96px] gap-4 px-3.5";
 
-type LeadListProps = {
-  leads: LeadListItem[];
-  emptyMessage?: string;
+const SOURCE_LABELS: Record<string, string> = {
+  bluesky: "Bluesky",
+  mastodon: "Mastodon",
+  sample: "Sample",
 };
 
-// The review queue: one row per post, each opening the review page.
+function displayName(lead: LeadListItem) {
+  return lead.authorName?.trim() || lead.authorHandle;
+}
+
+// The review queue. A table on wide screens, cards on phones. Every row opens the review page.
+// `now` is passed in so every "12m ago" on the page uses the same clock.
 export function LeadList({
   leads,
-  emptyMessage = "No posts here yet. Run a search to find some.",
-}: LeadListProps) {
-  if (leads.length === 0) {
-    return (
-      <p className="rounded-lg border border-dashed px-6 py-12 text-center text-sm text-muted-foreground">
-        {emptyMessage}
-      </p>
-    );
-  }
+  now,
+  empty,
+}: {
+  leads: LeadListItem[];
+  now: Date;
+  empty: React.ReactNode;
+}) {
+  if (leads.length === 0) return <>{empty}</>;
 
   return (
-    <ul className="divide-y rounded-lg border bg-card">
-      {leads.map((lead) => (
-        <li key={lead.id}>
-          <Link
-            href={`/leads/${lead.id}`}
-            className="group grid gap-2 px-5 py-4 transition-colors hover:bg-secondary/50"
-          >
-            <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm">
-              <span className="font-medium">{lead.authorName ?? lead.authorHandle}</span>
-              <span className="font-mono text-xs text-muted-foreground">@{lead.authorHandle}</span>
-              <Badge variant="outline" className="text-xs font-normal capitalize">
-                {lead.source}
-              </Badge>
-              <span className="ml-auto text-xs text-muted-foreground">
-                {dateFormat.format(lead.postedAt)}
-              </span>
+    <>
+      <div className="hidden overflow-x-auto rounded-lg border bg-card md:block">
+        <div role="table" aria-label="Leads" className="min-w-[960px]">
+          <div role="rowgroup">
+            <div
+              role="row"
+              className={`${COLUMNS} h-[34px] items-center border-b bg-subtle text-xs font-medium text-muted-foreground`}
+            >
+              {["Author", "Post", "Event", "Confidence", "Source", "Age", "Status"].map((name) => (
+                <div key={name} role="columnheader">
+                  {name}
+                </div>
+              ))}
             </div>
-            <p className="line-clamp-2 text-sm leading-relaxed">{lead.text}</p>
-            <div className="flex flex-wrap items-center gap-2">
-              <StatusBadge status={lead.status} />
-              <AnalysisBadges analysis={lead.analysis} />
-              <span className="ml-auto flex items-center gap-1 text-xs text-muted-foreground group-hover:text-foreground">
-                {lead._count.drafts > 0 ? "Draft ready" : "Review"}
-                <ChevronRightIcon className="size-3.5" />
-              </span>
-            </div>
-          </Link>
-        </li>
-      ))}
-    </ul>
+          </div>
+          <div role="rowgroup">
+            {leads.map((lead) => (
+              <LeadRow key={lead.id} lead={lead} now={now} />
+            ))}
+          </div>
+        </div>
+      </div>
+
+      <ul className="flex flex-col overflow-hidden rounded-lg border bg-card md:hidden">
+        {leads.map((lead) => (
+          <LeadCard key={lead.id} lead={lead} now={now} />
+        ))}
+      </ul>
+    </>
+  );
+}
+
+function LeadRow({ lead, now }: { lead: LeadListItem; now: Date }) {
+  const name = displayName(lead);
+  return (
+    <Link
+      href={`/leads/${lead.id}`}
+      role="row"
+      className={`${COLUMNS} min-h-[52px] items-center border-b py-2 transition-colors duration-100 last:border-b-0 hover:bg-subtle`}
+    >
+      <div role="cell" className="flex min-w-0 items-center gap-2">
+        <Initials text={initialsOf(name)} />
+        <div className="flex min-w-0 flex-col">
+          <span className="truncate text-[13px] font-semibold">{name}</span>
+          <span className="truncate text-xs text-muted-foreground">@{lead.authorHandle}</span>
+        </div>
+      </div>
+      <div role="cell" className="min-w-0">
+        <p className="line-clamp-2 text-[13px] leading-[19px] text-foreground-soft">{lead.text}</p>
+      </div>
+      <div role="cell" className="flex flex-col items-start gap-1">
+        <AnalysisSummary lead={lead} />
+      </div>
+      <div role="cell">
+        {lead.analysis && !lead.analysis.failed && (
+          <ConfidencePill confidence={lead.analysis.confidence} />
+        )}
+      </div>
+      <div role="cell" className="text-xs whitespace-nowrap text-muted-foreground">
+        {SOURCE_LABELS[lead.source] ?? lead.source}
+      </div>
+      <div role="cell" className="text-xs text-muted-foreground tabular-nums">
+        <time dateTime={lead.postedAt.toISOString()} title={lead.postedAt.toUTCString()}>
+          {formatAgo(lead.postedAt, now)}
+        </time>
+      </div>
+      <div role="cell">
+        <StatusBadge status={lead.status} />
+      </div>
+    </Link>
+  );
+}
+
+// Event + sensitive, or the "not analyzed / failed" badge.
+function AnalysisSummary({ lead }: { lead: LeadListItem }) {
+  const { analysis } = lead;
+  if (!analysis || analysis.failed) return <AnalysisBadges analysis={analysis} />;
+  return (
+    <>
+      <EventBadge eventType={analysis.eventType} />
+      {analysis.sensitive && <SensitiveBadge />}
+    </>
+  );
+}
+
+function LeadCard({ lead, now }: { lead: LeadListItem; now: Date }) {
+  const name = displayName(lead);
+  return (
+    <li className="border-b last:border-b-0">
+      <Link href={`/leads/${lead.id}`} className="flex gap-2.5 px-3.5 py-3 hover:bg-subtle">
+        <Initials text={initialsOf(name)} />
+        <div className="flex min-w-0 flex-1 flex-col gap-1.5">
+          <div className="flex items-baseline gap-2">
+            <span className="truncate text-[13px] font-semibold">{name}</span>
+            <span className="ml-auto shrink-0 text-xs text-muted-foreground tabular-nums">
+              {formatAge(lead.postedAt, now)}
+            </span>
+          </div>
+          <p className="line-clamp-2 text-[13px] leading-[19px] text-foreground-soft">
+            {lead.text}
+          </p>
+          <div className="flex flex-wrap items-center gap-2">
+            <AnalysisSummary lead={lead} />
+            {lead.analysis && !lead.analysis.failed && (
+              <ConfidencePill confidence={lead.analysis.confidence} />
+            )}
+            {lead.status !== "NEW" && <StatusBadge status={lead.status} />}
+          </div>
+        </div>
+      </Link>
+    </li>
+  );
+}
+
+// Left-aligned empty state: what's missing and the next step.
+export function EmptyState({
+  title,
+  description,
+  action,
+}: {
+  title: string;
+  description: string;
+  action?: React.ReactNode;
+}) {
+  return (
+    <div className="flex flex-col items-start gap-1 rounded-lg border bg-card px-5 py-6">
+      <h2 className="text-[15px] font-semibold">{title}</h2>
+      <p className="text-[13px] text-muted-foreground">{description}</p>
+      {action && <div className="mt-2">{action}</div>}
+    </div>
   );
 }

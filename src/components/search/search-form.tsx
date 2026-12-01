@@ -1,9 +1,12 @@
 "use client";
 
+import { SearchIcon } from "lucide-react";
 import { useActionState, useState } from "react";
 
 import { searchAction, type SearchFormState } from "@/app/(app)/search/actions";
+import { Notice } from "@/components/layout/page";
 import { KeywordInput } from "@/components/search/keyword-input";
+import { SearchProgress } from "@/components/search/search-progress";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Label } from "@/components/ui/label";
@@ -23,14 +26,19 @@ export function SearchForm({ sources }: SearchFormProps) {
   const canSubmit = keywords.length > 0 && selected.length > 0 && !pending;
 
   return (
-    <form action={formAction} className="grid gap-8">
-      <section className="grid gap-2">
-        <Label htmlFor="keywords">Keywords or hashtags</Label>
+    <form action={formAction} className="flex flex-col gap-3.5">
+      <div className="flex flex-col gap-1.5">
+        <Label htmlFor="keywords" className="text-[13px]">
+          Keywords and hashtags
+        </Label>
         <KeywordInput keywords={keywords} onChange={setKeywords} disabled={pending} />
-      </section>
+      </div>
 
-      <fieldset className="grid gap-3" disabled={pending}>
-        <legend className="mb-3 text-sm font-medium">Sources</legend>
+      <fieldset
+        disabled={pending}
+        className="flex flex-wrap items-center gap-x-5 gap-y-3 border-t pt-3"
+      >
+        <legend className="float-left mr-1 text-[13px] font-medium">Sources</legend>
         {sources.map((source) => (
           <div key={source.name} className="flex items-center gap-2">
             <Checkbox
@@ -44,31 +52,28 @@ export function SearchForm({ sources }: SearchFormProps) {
                 )
               }
             />
-            <Label htmlFor={`source-${source.name}`} className="font-normal">
+            <Label
+              htmlFor={`source-${source.name}`}
+              className="text-[13px] font-normal text-foreground-soft"
+            >
               {source.label}
             </Label>
           </div>
         ))}
+        <span className="text-xs text-muted-foreground">Official APIs, public posts only</span>
+        <Button type="submit" disabled={!canSubmit} className="ml-auto">
+          <SearchIcon aria-hidden="true" />
+          {pending ? "Searching…" : "Find conversations"}
+        </Button>
       </fieldset>
 
-      {state.error && (
-        <p role="alert" className="rounded-md bg-[#fdebec] px-3 py-2 text-sm text-destructive">
-          {state.error}
+      <SearchProgress active={pending} />
+      {state.error && !pending && <Notice tone="error">{state.error}</Notice>}
+      {!pending && keywords.length === 0 && (
+        <p className="text-xs text-muted-foreground" aria-live="polite">
+          Add at least one keyword: press Enter after each, or pick a suggestion.
         </p>
       )}
-
-      <div className="flex items-center gap-4">
-        <Button type="submit" disabled={!canSubmit}>
-          {pending ? "Searching..." : "Search"}
-        </Button>
-        <p className="text-sm text-muted-foreground" aria-live="polite">
-          {pending
-            ? "Fetching public posts and classifying them with AI, then drafting replies. This can take up to a minute."
-            : keywords.length === 0
-              ? "Add at least one keyword to search."
-              : `${keywords.length} keyword${keywords.length > 1 ? "s" : ""} ready.`}
-        </p>
-      </div>
     </form>
   );
 }

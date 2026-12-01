@@ -1,5 +1,6 @@
 "use client";
 
+import { LogOutIcon } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { toast } from "sonner";
@@ -25,8 +26,16 @@ export function LogoutButton() {
   }
 
   return (
-    <Button variant="ghost" size="sm" onClick={handleLogout} disabled={pending}>
-      {pending ? "Logging out..." : "Log out"}
+    <Button
+      variant="ghost"
+      size="sm"
+      onClick={handleLogout}
+      disabled={pending}
+      className="h-7 px-2 text-[13px]"
+    >
+      <LogOutIcon aria-hidden="true" />
+      {/* Icon only on phones; the text stays readable to screen readers. */}
+      <span className="max-md:sr-only">{pending ? "Logging out..." : "Log out"}</span>
     </Button>
   );
 }

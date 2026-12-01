@@ -5,6 +5,7 @@ import { useState } from "react";
 import { z } from "zod";
 
 import { FormField } from "@/components/auth/form-field";
+import { Notice } from "@/components/layout/page";
 import { Button } from "@/components/ui/button";
 import { authClient } from "@/lib/auth-client";
 import { loginSchema } from "@/lib/validation/auth";
@@ -36,9 +37,13 @@ export function LoginForm() {
     setPending(false);
 
     if (error) {
-      setFormError(
-        error.status === 401 ? "Wrong email or password." : (error.message ?? "Login failed."),
-      );
+      // A wrong password shows under the password field; anything else (network, server) above
+      // the button.
+      if (error.status === 401) {
+        setFieldErrors({ password: "Email or password is incorrect." });
+      } else {
+        setFormError(error.message ?? "Login failed. Please try again.");
+      }
       return;
     }
 
@@ -48,7 +53,7 @@ export function LoginForm() {
   }
 
   return (
-    <form onSubmit={handleSubmit} noValidate className="grid gap-4">
+    <form onSubmit={handleSubmit} noValidate className="flex flex-col gap-3.5">
       <FormField
         name="email"
         label="Email"
@@ -63,12 +68,8 @@ export function LoginForm() {
         autoComplete="current-password"
         error={fieldErrors.password}
       />
-      {formError && (
-        <p role="alert" className="rounded-md bg-[#fdebec] px-3 py-2 text-sm text-destructive">
-          {formError}
-        </p>
-      )}
-      <Button type="submit" disabled={pending} className="mt-2 w-full">
+      {formError && <Notice tone="error">{formError}</Notice>}
+      <Button type="submit" disabled={pending} className="mt-1 w-full">
         {pending ? "Logging in..." : "Log in"}
       </Button>
     </form>

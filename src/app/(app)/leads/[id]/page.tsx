@@ -13,7 +13,7 @@ import { Badge } from "@/components/ui/badge";
 import { MIN_CONFIDENCE } from "@/lib/leads/constants";
 import { getLead, type LeadDetail } from "@/lib/leads/queries";
 
-export const metadata: Metadata = { title: "Review lead · Outreach Agent" };
+export const metadata: Metadata = { title: "Review lead · Warmline" };
 
 const dateTime = new Intl.DateTimeFormat("en-GB", { dateStyle: "medium", timeStyle: "short" });
 
@@ -21,10 +21,10 @@ const dateTime = new Intl.DateTimeFormat("en-GB", { dateStyle: "medium", timeSty
 // <Suspense>, because reading params and the database is request-time work (Cache Components).
 export default function LeadPage({ params }: PageProps<"/leads/[id]">) {
   return (
-    <main className="mx-auto grid w-full max-w-3xl gap-8 px-6 py-16">
+    <main className="grid w-full max-w-3xl gap-4 px-4 pt-6 pb-12 sm:px-8">
       <Link
         href="/leads"
-        className="flex w-fit items-center gap-1 text-sm text-muted-foreground hover:text-foreground"
+        className="flex w-fit items-center gap-1 text-[13px] font-medium text-muted-foreground hover:text-foreground"
       >
         <ArrowLeftIcon className="size-4" /> All leads
       </Link>
@@ -51,7 +51,7 @@ async function LeadReview({ params }: Pick<PageProps<"/leads/[id]">, "params">) 
 
 function OriginalPost({ lead }: { lead: LeadDetail }) {
   return (
-    <section className="grid gap-4 rounded-lg border bg-card px-6 py-5">
+    <section className="grid gap-4 rounded-lg border bg-card p-4 sm:px-5">
       <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm">
         <span className="font-medium">{lead.authorName ?? lead.authorHandle}</span>
         <span className="font-mono text-xs text-muted-foreground">@{lead.authorHandle}</span>
@@ -67,7 +67,7 @@ function OriginalPost({ lead }: { lead: LeadDetail }) {
         href={lead.url}
         target="_blank"
         rel="noopener noreferrer"
-        className="flex w-fit items-center gap-1 text-sm text-muted-foreground hover:text-foreground"
+        className="flex w-fit items-center gap-1 text-[13px] font-medium text-muted-foreground hover:text-foreground"
       >
         Open original post <ExternalLinkIcon className="size-3.5" />
       </a>
@@ -104,9 +104,9 @@ function Review({ lead }: { lead: LeadDetail }) {
     lead.analysis.confidence >= MIN_CONFIDENCE;
 
   return (
-    <section className="grid gap-5 rounded-lg border bg-card px-6 py-5">
+    <section className="grid gap-5 rounded-lg border bg-card p-4 sm:px-5">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <h2 className="font-serif text-2xl tracking-tight">Review</h2>
+        <h2 className="text-[15px] font-semibold">Review</h2>
         <StatusBadge status={lead.status} />
       </div>
 

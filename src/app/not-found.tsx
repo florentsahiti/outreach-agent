@@ -7,7 +7,7 @@ export default function NotFound() {
   return (
     <main className="mx-auto grid w-full max-w-xl flex-1 content-center gap-4 px-6 py-24 text-center">
       <p className="font-mono text-xs text-muted-foreground">404</p>
-      <h1 className="font-serif text-3xl tracking-tight">Page not found</h1>
+      <h1 className="text-xl font-semibold tracking-[-0.01em]">Page not found</h1>
       <div>
         <Button asChild variant="outline">
           <Link href="/leads">Go to leads</Link>

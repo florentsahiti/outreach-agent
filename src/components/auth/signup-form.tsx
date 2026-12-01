@@ -5,6 +5,7 @@ import { useState } from "react";
 import { z } from "zod";
 
 import { FormField } from "@/components/auth/form-field";
+import { Notice } from "@/components/layout/page";
 import { Button } from "@/components/ui/button";
 import { authClient } from "@/lib/auth-client";
 import { signupSchema } from "@/lib/validation/auth";
@@ -53,11 +54,11 @@ export function SignupForm() {
   }
 
   return (
-    <form onSubmit={handleSubmit} noValidate className="grid gap-4">
-      <FormField name="name" label="Name" autoComplete="name" error={fieldErrors.name} />
+    <form onSubmit={handleSubmit} noValidate className="flex flex-col gap-3.5">
+      <FormField name="name" label="Full name" autoComplete="name" error={fieldErrors.name} />
       <FormField
         name="email"
-        label="Email"
+        label="Work email"
         type="email"
         autoComplete="email"
         error={fieldErrors.email}
@@ -68,13 +69,10 @@ export function SignupForm() {
         type="password"
         autoComplete="new-password"
         error={fieldErrors.password}
+        hint="At least 8 characters."
       />
-      {formError && (
-        <p role="alert" className="rounded-md bg-[#fdebec] px-3 py-2 text-sm text-destructive">
-          {formError}
-        </p>
-      )}
-      <Button type="submit" disabled={pending} className="mt-2 w-full">
+      {formError && <Notice tone="error">{formError}</Notice>}
+      <Button type="submit" disabled={pending} className="mt-1 w-full">
         {pending ? "Creating account..." : "Create account"}
       </Button>
     </form>

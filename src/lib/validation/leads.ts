@@ -13,6 +13,8 @@ const filtersSchema = z.object({
   source: optional(z.string().min(1).max(50)),
   q: optional(z.string().trim().min(1).max(100)),
   showHidden: z.boolean(),
+  // 1-based page number. Anything that isn't a whole number from 1 to 10 000 means page 1.
+  page: z.coerce.number().int().min(1).max(10_000).catch(1),
 });
 
 export type LeadFilters = z.infer<typeof filtersSchema>;
@@ -28,6 +30,7 @@ export function parseLeadFilters(params: Params): LeadFilters {
     source: one("source"),
     q: one("q"),
     showHidden: one("hidden") === "1",
+    page: one("page") ?? 1,
   });
 }
 

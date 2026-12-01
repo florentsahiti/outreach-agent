@@ -1,17 +1,16 @@
 "use client";
 
-import { XIcon } from "lucide-react";
+import { PlusIcon, SearchIcon, XIcon } from "lucide-react";
 import { useState } from "react";
 
-import { Input } from "@/components/ui/input";
 import { MAX_KEYWORDS, parseKeywords } from "@/lib/validation/search";
 
-const EXAMPLES = [
+const SUGGESTIONS = [
   "expecting our first",
   "#newhomeowner",
-  "just bought a house",
-  "started my own business",
-  "we got married",
+  "just launched my business",
+  "closed on our house",
+  "just got married",
   "my dad passed away",
 ];
 
@@ -45,13 +44,16 @@ export function KeywordInput({ keywords, onChange, disabled }: KeywordInputProps
     }
   }
 
+  const suggestions = SUGGESTIONS.filter((s) => !keywords.includes(s));
+
   return (
-    <div className="grid gap-3">
-      <div className="flex min-h-11 flex-wrap items-center gap-1.5 rounded-md border bg-card px-2 py-1.5 focus-within:ring-[3px] focus-within:ring-ring/50">
+    <div className="flex flex-col gap-1.5">
+      <div className="flex min-h-10 flex-wrap items-center gap-1.5 rounded-md border border-input bg-card py-1.5 pr-2 pl-2.5 transition-[border-color,box-shadow] duration-100 focus-within:border-primary focus-within:ring-[3px] focus-within:ring-tint">
+        <SearchIcon className="size-4 text-muted-foreground" aria-hidden="true" />
         {keywords.map((keyword) => (
           <span
             key={keyword}
-            className="flex items-center gap-1 rounded-md bg-secondary px-2 py-1 text-sm"
+            className="inline-flex h-6 items-center gap-0.5 rounded-sm border border-tint-border bg-tint pr-0.5 pl-2 text-[13px] font-medium text-primary"
           >
             {keyword}
             <input type="hidden" name="keywords" value={keyword} />
@@ -60,13 +62,13 @@ export function KeywordInput({ keywords, onChange, disabled }: KeywordInputProps
               onClick={() => remove(keyword)}
               disabled={disabled}
               aria-label={`Remove ${keyword}`}
-              className="rounded-sm text-muted-foreground hover:text-foreground"
+              className="inline-flex size-5 items-center justify-center rounded-[3px] hover:bg-primary/10"
             >
-              <XIcon className="size-3.5" />
+              <XIcon className="size-3.5" aria-hidden="true" />
             </button>
           </span>
         ))}
-        <Input
+        <input
           id="keywords"
           value={draft}
           onChange={(e) => {
@@ -83,31 +85,28 @@ export function KeywordInput({ keywords, onChange, disabled }: KeywordInputProps
           onKeyDown={handleKeyDown}
           onBlur={() => draft.trim() && add(draft)}
           disabled={disabled || full}
-          placeholder={
-            full
-              ? `Maximum ${MAX_KEYWORDS} keywords`
-              : keywords.length
-                ? "Add another..."
-                : "e.g. expecting our first, #newhomeowner"
-          }
-          className="h-8 min-w-48 flex-1 border-0 bg-transparent px-1 shadow-none focus-visible:ring-0"
+          placeholder={full ? `Maximum ${MAX_KEYWORDS} keywords` : "Add keyword or #hashtag"}
+          className="h-6 min-w-36 flex-[1_1_180px] bg-transparent text-sm outline-none placeholder:text-muted-foreground disabled:cursor-not-allowed"
         />
       </div>
 
-      <div className="flex flex-wrap items-center gap-1.5 text-xs text-muted-foreground">
-        <span>Try:</span>
-        {EXAMPLES.filter((example) => !keywords.includes(example)).map((example) => (
-          <button
-            key={example}
-            type="button"
-            onClick={() => add(example)}
-            disabled={disabled || full}
-            className="rounded-md border px-2 py-0.5 transition-colors hover:border-ring hover:text-foreground"
-          >
-            {example}
-          </button>
-        ))}
-      </div>
+      {suggestions.length > 0 && !full && (
+        <div className="flex flex-wrap items-center gap-1.5 pt-0.5">
+          <span className="mr-0.5 text-xs text-muted-foreground">Suggestions</span>
+          {suggestions.map((suggestion) => (
+            <button
+              key={suggestion}
+              type="button"
+              onClick={() => add(suggestion)}
+              disabled={disabled}
+              className="inline-flex h-[26px] items-center gap-1 rounded-sm border bg-card px-2 text-xs text-foreground-soft transition-colors duration-100 hover:bg-subtle disabled:opacity-50"
+            >
+              <PlusIcon className="size-3" aria-hidden="true" />
+              {suggestion}
+            </button>
+          ))}
+        </div>
+      )}
     </div>
   );
 }

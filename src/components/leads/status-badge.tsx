@@ -1,4 +1,4 @@
-import { Badge } from "@/components/ui/badge";
+import { badgeBase } from "@/components/leads/analysis-badges";
 import type { LeadStatus } from "@/generated/prisma/enums";
 import { cn } from "@/lib/utils";
 
@@ -9,22 +9,23 @@ export const STATUS_LABELS: Record<LeadStatus, string> = {
   CONTACTED: "Contacted",
 };
 
-const STATUS_COLORS: Record<LeadStatus, string> = {
-  NEW: "bg-[#e1f3fe] text-[#1f6c9f]",
-  APPROVED: "bg-[#edf3ec] text-[#346538]",
-  REJECTED: "bg-secondary text-muted-foreground",
-  CONTACTED: "bg-[#f3eefb] text-[#6940a5]",
+// Badge colors plus a small dot. Green = approved, blue = contacted, gray = new / rejected.
+const STATUS_STYLES: Record<LeadStatus, { badge: string; dot: string }> = {
+  NEW: { badge: "border-input bg-card text-foreground-soft", dot: "bg-neutral" },
+  APPROVED: {
+    badge: "border-success-border bg-success-soft text-success-foreground",
+    dot: "bg-success",
+  },
+  REJECTED: { badge: "border-[#e1e4e8] bg-secondary text-muted-foreground", dot: "bg-[#a3abb4]" },
+  CONTACTED: { badge: "border-tint-border bg-tint text-primary", dot: "bg-primary" },
 };
 
 export function StatusBadge({ status }: { status: LeadStatus }) {
+  const styles = STATUS_STYLES[status];
   return (
-    <Badge
-      className={cn(
-        "rounded-full border-0 px-2.5 text-[11px] font-medium tracking-wide uppercase",
-        STATUS_COLORS[status],
-      )}
-    >
+    <span className={cn(badgeBase, styles.badge)}>
+      <span aria-hidden="true" className={cn("size-1.5 rounded-full", styles.dot)} />
       {STATUS_LABELS[status]}
-    </Badge>
+    </span>
   );
 }
