@@ -199,3 +199,23 @@ export async function listRecentSearches(userId: string, take = 5) {
 }
 
 export type RecentSearch = Awaited<ReturnType<typeof listRecentSearches>>[number];
+
+// The left column of the review page: leads waiting for a person (NEW, not hidden), newest
+// first, same order as the leads table. Capped, because it's a work queue, not an archive.
+export async function listReviewQueue(take = 50) {
+  return db.post.findMany({
+    where: { status: "NEW", NOT: hiddenWhere },
+    orderBy: [{ postedAt: "desc" }, { id: "desc" }],
+    take,
+    select: {
+      id: true,
+      authorName: true,
+      authorHandle: true,
+      text: true,
+      postedAt: true,
+      analysis: { select: { eventType: true, sensitive: true, failed: true } },
+    },
+  });
+}
+
+export type QueueItem = Awaited<ReturnType<typeof listReviewQueue>>[number];

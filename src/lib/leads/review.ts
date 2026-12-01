@@ -81,6 +81,50 @@ export async function rejectLead(postId: string, userId: string): Promise<Review
   });
 }
 
+// How long after a status change its author can still undo it (the toast's "Undo" button).
+export const UNDO_WINDOW_MS = 60_000;
+
+// What each undo goes back to. Approve and reject return to NEW; contacted returns to APPROVED.
+const UNDO_TO: Partial<Record<LeadStatus, LeadStatus>> = {
+  APPROVED: LeadStatus.NEW,
+  REJECTED: LeadStatus.NEW,
+  CONTACTED: LeadStatus.APPROVED,
+};
+
+// Reverts the last status change, but only for the person who made it and only within
+// UNDO_WINDOW_MS. All of that sits in the WHERE of one updateMany, so it can't race with
+// another reviewer: if anything changed meanwhile, nothing matches.
+// The undo is itself a status change, so it records who did it and when (reviewedBy/At).
+export async function undoStatusChange(input: {
+  postId: string;
+  userId: string;
+  from: LeadStatus;
+  now?: Date;
+}): Promise<ReviewResult> {
+  const to = UNDO_TO[input.from];
+  if (!to) return { ok: false, error: "This change can't be undone." };
+
+  const now = input.now ?? new Date();
+  const since = new Date(now.getTime() - UNDO_WINDOW_MS);
+  const where =
+    input.from === LeadStatus.CONTACTED
+      ? { contactedById: input.userId, contactedAt: { gte: since } }
+      : { reviewedById: input.userId, reviewedAt: { gte: since } };
+  const data =
+    input.from === LeadStatus.CONTACTED
+      ? { status: to, contactedById: null, contactedAt: null }
+      : // Back to NEW: the approved text goes too, the draft history keeps the AI versions.
+        { status: to, finalMessage: null, reviewedById: input.userId, reviewedAt: now };
+
+  const { count } = await db.post.updateMany({
+    where: { id: input.postId, status: input.from, ...where },
+    data,
+  });
+  return count === 1
+    ? { ok: true }
+    : { ok: false, error: "Too late to undo, or someone else changed this lead." };
+}
+
 export async function markContacted(postId: string, userId: string): Promise<ReviewResult> {
   const lead = await getLead(postId);
   const allowed = check(lead?.status, LeadStatus.CONTACTED);

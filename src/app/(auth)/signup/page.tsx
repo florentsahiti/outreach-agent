@@ -8,9 +8,8 @@ export const metadata: Metadata = { title: "Create account · Warmline" };
 export default function SignupPage() {
   return (
     <AuthCard
-      title="Create account"
-      subtitle="Everyone on the team sees the same leads."
-      footer={{ text: "Already have an account?", linkText: "Log in", href: "/login" }}
+      title="Create your account"
+      prompt={{ text: "Already have an account?", linkText: "Log in.", href: "/login" }}
     >
       <SignupForm />
     </AuthCard>

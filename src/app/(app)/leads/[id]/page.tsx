@@ -1,99 +1,224 @@
-import { ArrowLeftIcon, ExternalLinkIcon, InfoIcon } from "lucide-react";
+import { ChevronLeftIcon, ChevronRightIcon, ExternalLinkIcon, InfoIcon } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
 
-import { AnalysisBadges } from "@/components/leads/analysis-badges";
+import { Initials } from "@/components/layout/brand";
+import { Panel } from "@/components/layout/page";
+import {
+  AnalysisBadges,
+  ConfidencePill,
+  EventBadge,
+  SensitiveBadge,
+} from "@/components/leads/analysis-badges";
 import { ApprovedActions } from "@/components/leads/approved-actions";
-import { RegenerateDraftButton } from "@/components/leads/regenerate-draft-button";
 import { ReviewForm } from "@/components/leads/review-form";
+import { ReviewQueue } from "@/components/leads/review-queue";
+import { ReviewShortcuts } from "@/components/leads/review-shortcuts";
 import { StatusBadge } from "@/components/leads/status-badge";
-import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { formatAgo, initialsOf } from "@/lib/format";
 import { MIN_CONFIDENCE } from "@/lib/leads/constants";
-import { getLead, type LeadDetail } from "@/lib/leads/queries";
+import { getLead, type LeadDetail, listReviewQueue, type QueueItem } from "@/lib/leads/queries";
 
 export const metadata: Metadata = { title: "Review lead · Warmline" };
 
-const dateTime = new Intl.DateTimeFormat("en-GB", { dateStyle: "medium", timeStyle: "short" });
+// Shown in UTC so every reviewer (and the server on Vercel) agrees on the time.
+const dateTime = new Intl.DateTimeFormat("en-GB", {
+  dateStyle: "medium",
+  timeStyle: "short",
+  timeZone: "UTC",
+});
 
-// /leads/[id]: the review page. The back link renders instantly; the lead streams in behind
-// <Suspense>, because reading params and the database is request-time work (Cache Components).
+const SOURCE_LABELS: Record<string, string> = {
+  bluesky: "Bluesky",
+  mastodon: "Mastodon",
+  sample: "Sample",
+};
+
+// /leads/[id]: the review page. Left, the queue of leads waiting for review; right, the post,
+// what the AI made of it, and the reply. Reading params and the database is request-time work,
+// so everything streams in behind <Suspense> (Cache Components).
 export default function LeadPage({ params }: PageProps<"/leads/[id]">) {
   return (
-    <main className="grid w-full max-w-3xl gap-4 px-4 pt-6 pb-12 sm:px-8">
-      <Link
-        href="/leads"
-        className="flex w-fit items-center gap-1 text-[13px] font-medium text-muted-foreground hover:text-foreground"
-      >
-        <ArrowLeftIcon className="size-4" /> All leads
-      </Link>
-      <Suspense fallback={<div className="h-96 animate-pulse rounded-lg bg-muted" />}>
-        <LeadReview params={params} />
-      </Suspense>
-    </main>
+    <Suspense fallback={<ReviewSkeleton />}>
+      <LeadReview params={params} />
+    </Suspense>
   );
 }
 
 async function LeadReview({ params }: Pick<PageProps<"/leads/[id]">, "params">) {
   const { id } = await params;
-  const lead = await getLead(id);
+  const [lead, queue] = await Promise.all([getLead(id), listReviewQueue()]);
   if (!lead) notFound();
 
-  return (
-    <>
-      <OriginalPost lead={lead} />
-      <AiAnalysis lead={lead} />
-      <Review lead={lead} />
-    </>
-  );
-}
+  const { prev, next, position } = neighbours(queue, id);
+  const name = lead.authorName?.trim() || lead.authorHandle;
+  const now = new Date();
 
-function OriginalPost({ lead }: { lead: LeadDetail }) {
   return (
-    <section className="grid gap-4 rounded-lg border bg-card p-4 sm:px-5">
-      <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm">
-        <span className="font-medium">{lead.authorName ?? lead.authorHandle}</span>
-        <span className="font-mono text-xs text-muted-foreground">@{lead.authorHandle}</span>
-        <Badge variant="outline" className="text-xs font-normal capitalize">
-          {lead.source}
-        </Badge>
-        <span className="ml-auto text-xs text-muted-foreground">
-          {dateTime.format(lead.postedAt)}
-        </span>
-      </div>
-      <p className="leading-relaxed whitespace-pre-line">{lead.text}</p>
-      <a
-        href={lead.url}
-        target="_blank"
-        rel="noopener noreferrer"
-        className="flex w-fit items-center gap-1 text-[13px] font-medium text-muted-foreground hover:text-foreground"
+    <div className="flex flex-1">
+      <aside
+        aria-label="Review queue"
+        className="sticky top-0 hidden h-dvh w-[300px] shrink-0 flex-col border-r bg-card lg:flex"
       >
-        Open original post <ExternalLinkIcon className="size-3.5" />
-      </a>
-    </section>
+        <div className="flex h-12 shrink-0 items-center border-b px-3.5 text-[13px] font-semibold">
+          New
+          <span className="ml-1.5 font-normal text-muted-foreground tabular-nums">
+            · {queue.length}
+          </span>
+        </div>
+        <div className="flex-1 overflow-y-auto">
+          <ReviewQueue items={queue} currentId={id} now={now} />
+        </div>
+      </aside>
+
+      <main className="flex w-full max-w-[880px] min-w-0 flex-col gap-4 px-4 pt-5 pb-12 sm:px-8">
+        <header className="flex flex-wrap items-center gap-x-3 gap-y-2">
+          <nav aria-label="Breadcrumb" className="flex min-w-0 items-center gap-1.5 text-[13px]">
+            <Link href="/leads" className="font-medium text-muted-foreground hover:text-foreground">
+              Leads
+            </Link>
+            <span className="text-muted-foreground" aria-hidden="true">
+              /
+            </span>
+            <span className="truncate font-semibold">{name}</span>
+          </nav>
+          {position && (
+            <span className="text-xs text-muted-foreground tabular-nums">
+              {position.index} of {position.total}
+            </span>
+          )}
+          <span className="ml-auto flex items-center gap-1">
+            <StepLink href={prev && `/leads/${prev.id}`} label="Previous lead">
+              <ChevronLeftIcon />
+            </StepLink>
+            <StepLink href={next && `/leads/${next.id}`} label="Next lead">
+              <ChevronRightIcon />
+            </StepLink>
+            <ReviewShortcuts
+              prevHref={prev && `/leads/${prev.id}`}
+              nextHref={next && `/leads/${next.id}`}
+            />
+          </span>
+        </header>
+
+        <PostPanel lead={lead} name={name} now={now} />
+        <ReplyPanel lead={lead} now={now} nextHref={next ? `/leads/${next.id}` : "/leads"} />
+      </main>
+    </div>
   );
 }
 
-function AiAnalysis({ lead }: { lead: LeadDetail }) {
+// Previous / next lead in the queue, and "3 of 12". A lead that isn't in the queue any more
+// (already reviewed) has no position; "next" is then the top of the queue.
+function neighbours(queue: QueueItem[], id: string) {
+  const index = queue.findIndex((item) => item.id === id);
+  if (index === -1) {
+    return { prev: null, next: queue[0] ?? null, position: null };
+  }
+  return {
+    prev: queue[index - 1] ?? null,
+    next: queue[index + 1] ?? null,
+    position: { index: index + 1, total: queue.length },
+  };
+}
+
+function StepLink({
+  href,
+  label,
+  children,
+}: {
+  href: string | null;
+  label: string;
+  children: React.ReactNode;
+}) {
+  if (!href) {
+    return (
+      <Button variant="ghost" size="icon-sm" disabled aria-label={label} className="size-7">
+        {children}
+      </Button>
+    );
+  }
+  return (
+    <Button asChild variant="ghost" size="icon-sm" className="size-7">
+      <Link href={href} aria-label={label} title={label}>
+        {children}
+      </Link>
+    </Button>
+  );
+}
+
+function PostPanel({ lead, name, now }: { lead: LeadDetail; name: string; now: Date }) {
   const { analysis } = lead;
   return (
-    <section className="grid gap-3">
-      <h2 className="text-xs font-medium tracking-wide text-muted-foreground uppercase">
-        AI analysis
-      </h2>
-      <div className="flex flex-wrap items-center gap-2">
-        <AnalysisBadges analysis={analysis} />
+    <Panel className="flex flex-col gap-4 p-4 sm:p-5">
+      <div className="flex items-start gap-2.5">
+        <Initials text={initialsOf(name)} className="size-9 text-xs" />
+        <div className="flex min-w-0 flex-col">
+          <span className="truncate text-sm font-semibold">{name}</span>
+          <span className="truncate text-xs text-muted-foreground">
+            @{lead.authorHandle} · {SOURCE_LABELS[lead.source] ?? lead.source} ·{" "}
+            <time
+              dateTime={lead.postedAt.toISOString()}
+              title={`${dateTime.format(lead.postedAt)} UTC`}
+            >
+              {formatAgo(lead.postedAt, now)}
+            </time>
+          </span>
+        </div>
+        <Button asChild variant="outline" size="sm" className="ml-auto h-7 px-2 text-[13px]">
+          <a href={lead.url} target="_blank" rel="noopener noreferrer">
+            <ExternalLinkIcon aria-hidden="true" /> Open original
+          </a>
+        </Button>
       </div>
-      {analysis?.reasoning && <p className="text-sm text-muted-foreground">{analysis.reasoning}</p>}
-      {analysis && !analysis.failed && (
-        <p className="font-mono text-xs text-muted-foreground">Model: {analysis.model}</p>
+
+      <p className="text-[15px] leading-6 whitespace-pre-line">{lead.text}</p>
+
+      <dl className="grid grid-cols-2 gap-x-6 gap-y-3 border-t pt-4 sm:grid-cols-3">
+        <Fact label="Event">
+          {analysis && !analysis.failed ? (
+            <span className="flex flex-wrap gap-1.5">
+              <EventBadge eventType={analysis.eventType} />
+              {analysis.sensitive && <SensitiveBadge />}
+            </span>
+          ) : (
+            <AnalysisBadges analysis={analysis} />
+          )}
+        </Fact>
+        <Fact label="Confidence">
+          {analysis && !analysis.failed ? <ConfidencePill confidence={analysis.confidence} /> : "–"}
+        </Fact>
+        <Fact label="Status">
+          <StatusBadge status={lead.status} />
+        </Fact>
+      </dl>
+
+      {analysis?.reasoning && (
+        <div className="flex flex-col gap-1 rounded-md bg-subtle px-3.5 py-3">
+          <span className="text-xs font-medium text-muted-foreground">Classification notes</span>
+          <p className="text-[13px] leading-5 text-foreground-soft">{analysis.reasoning}</p>
+          {!analysis.failed && (
+            <span className="font-mono text-[11px] text-muted-foreground">{analysis.model}</span>
+          )}
+        </div>
       )}
-    </section>
+    </Panel>
   );
 }
 
-function Review({ lead }: { lead: LeadDetail }) {
+function Fact({ label, children }: { label: string; children: React.ReactNode }) {
+  return (
+    <div className="flex flex-col gap-1.5">
+      <dt className="text-xs font-medium text-muted-foreground">{label}</dt>
+      <dd className="text-[13px]">{children}</dd>
+    </div>
+  );
+}
+
+function ReplyPanel({ lead, now, nextHref }: { lead: LeadDetail; now: Date; nextHref: string }) {
   const draft = lead.drafts[0];
   const sensitive = lead.analysis?.sensitive ?? false;
   // Only posts that passed classification get AI drafts (same rule as relevantWhere).
@@ -104,36 +229,35 @@ function Review({ lead }: { lead: LeadDetail }) {
     lead.analysis.confidence >= MIN_CONFIDENCE;
 
   return (
-    <section className="grid gap-5 rounded-lg border bg-card p-4 sm:px-5">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <h2 className="text-[15px] font-semibold">Review</h2>
-        <StatusBadge status={lead.status} />
+    <Panel className="flex flex-col gap-4 p-4 sm:p-5">
+      <div className="flex flex-wrap items-baseline justify-between gap-2">
+        <h2 className="text-[15px] font-semibold">Reply</h2>
+        {lead.status === "NEW" && (
+          <span className="text-xs text-muted-foreground">
+            {draft
+              ? `AI draft v${lead.drafts.length} · ${formatAgo(draft.createdAt, now)}`
+              : canDraft
+                ? "No AI draft yet"
+                : "Not a life event, so no AI draft. You can still write one."}
+          </span>
+        )}
       </div>
 
       {lead.status === "NEW" && (
-        <>
-          <div className="flex flex-wrap items-center justify-between gap-3 text-xs text-muted-foreground">
-            <span>
-              {draft
-                ? `AI draft, version ${lead.drafts.length} (${draft.model}). Edit it before approving.`
-                : canDraft
-                  ? "No AI draft yet."
-                  : "The AI didn't mark this as a life event, so there is no draft. You can still write one."}
-            </span>
-            {canDraft && <RegenerateDraftButton postId={lead.id} hasDraft={!!draft} />}
-          </div>
-          <ReviewForm
-            key={draft?.id ?? "empty"}
-            postId={lead.id}
-            draft={draft?.content ?? ""}
-            sensitive={sensitive}
-          />
-        </>
+        <ReviewForm
+          key={draft?.id ?? "empty"}
+          postId={lead.id}
+          draft={draft?.content ?? ""}
+          sensitive={sensitive}
+          canDraft={canDraft}
+          hasDraft={!!draft}
+          nextHref={nextHref}
+        />
       )}
 
       {(lead.status === "APPROVED" || lead.status === "CONTACTED") && lead.finalMessage && (
         <>
-          <p className="rounded-md bg-secondary/60 px-4 py-3 leading-relaxed whitespace-pre-line">
+          <p className="rounded-md border bg-subtle px-3.5 py-3 text-sm leading-relaxed whitespace-pre-line">
             {lead.finalMessage}
           </p>
           <ApprovedActions
@@ -145,36 +269,40 @@ function Review({ lead }: { lead: LeadDetail }) {
         </>
       )}
 
+      {lead.status === "REJECTED" && (
+        <p className="text-[13px] text-muted-foreground">Rejected: no reply for this post.</p>
+      )}
+
       <AuditTrail lead={lead} />
 
-      <p className="flex items-center gap-2 border-t pt-4 text-xs text-muted-foreground">
-        <InfoIcon className="size-3.5 shrink-0" />
+      <p className="flex items-center gap-2 border-t pt-3 text-xs text-muted-foreground">
+        <InfoIcon className="size-3.5 shrink-0" aria-hidden="true" />
         Messages are never sent automatically. Copy it and reply yourself.
       </p>
 
       {lead.drafts.length > 1 && <DraftHistory lead={lead} />}
-    </section>
+    </Panel>
   );
 }
 
-// Who did what, and when (reviewedBy/At and contactedBy/At on the Post).
+// Who did what, and when (reviewedBy/At and contactedBy/At on the Post). Times in UTC.
 function AuditTrail({ lead }: { lead: LeadDetail }) {
   const reviewer = lead.reviewedBy?.email ?? "a deleted user";
   const lines: string[] = [];
   if (lead.reviewedAt && (lead.status === "APPROVED" || lead.status === "CONTACTED")) {
-    lines.push(`Approved by ${reviewer} at ${dateTime.format(lead.reviewedAt)}`);
+    lines.push(`Approved by ${reviewer} · ${dateTime.format(lead.reviewedAt)} UTC`);
   }
   if (lead.reviewedAt && lead.status === "REJECTED") {
-    lines.push(`Rejected by ${reviewer} at ${dateTime.format(lead.reviewedAt)}`);
+    lines.push(`Rejected by ${reviewer} · ${dateTime.format(lead.reviewedAt)} UTC`);
   }
   if (lead.contactedAt) {
     const who = lead.contactedBy?.email ?? "a deleted user";
-    lines.push(`Marked as contacted by ${who} at ${dateTime.format(lead.contactedAt)}`);
+    lines.push(`Marked as contacted by ${who} · ${dateTime.format(lead.contactedAt)} UTC`);
   }
   if (lines.length === 0) return null;
 
   return (
-    <ul className="grid gap-1 text-sm text-muted-foreground">
+    <ul className="flex flex-col gap-1 text-xs text-muted-foreground">
       {lines.map((line) => (
         <li key={line}>{line}</li>
       ))}
@@ -184,20 +312,33 @@ function AuditTrail({ lead }: { lead: LeadDetail }) {
 
 function DraftHistory({ lead }: { lead: LeadDetail }) {
   return (
-    <details className="text-sm">
-      <summary className="cursor-pointer text-muted-foreground">
+    <details className="text-[13px]">
+      <summary className="cursor-pointer font-medium text-muted-foreground hover:text-foreground">
         Earlier AI drafts ({lead.drafts.length - 1})
       </summary>
-      <ol className="mt-3 grid gap-3">
+      <ol className="mt-3 flex flex-col gap-2">
         {lead.drafts.slice(1).map((draft, i) => (
-          <li key={draft.id} className="grid gap-1 rounded-md border px-4 py-3">
-            <span className="font-mono text-xs text-muted-foreground">
-              Version {lead.drafts.length - 1 - i} · {dateTime.format(draft.createdAt)}
+          <li key={draft.id} className="flex flex-col gap-1 rounded-md border px-3.5 py-2.5">
+            <span className="font-mono text-[11px] text-muted-foreground">
+              v{lead.drafts.length - 1 - i} · {dateTime.format(draft.createdAt)} UTC
             </span>
-            <p className="leading-relaxed text-muted-foreground">{draft.content}</p>
+            <p className="leading-relaxed text-foreground-soft">{draft.content}</p>
           </li>
         ))}
       </ol>
     </details>
+  );
+}
+
+function ReviewSkeleton() {
+  return (
+    <div className="flex flex-1" aria-busy="true">
+      <div className="hidden h-dvh w-[300px] shrink-0 border-r bg-card lg:block" />
+      <div className="flex w-full max-w-[880px] flex-col gap-4 px-4 pt-5 sm:px-8">
+        <div className="h-6 w-56 animate-pulse rounded-md bg-muted" />
+        <div className="h-64 animate-pulse rounded-lg bg-muted" />
+        <div className="h-72 animate-pulse rounded-lg bg-muted" />
+      </div>
+    </div>
   );
 }
