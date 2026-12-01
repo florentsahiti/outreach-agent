@@ -54,11 +54,12 @@ export function SignupForm() {
   }
 
   return (
-    <form onSubmit={handleSubmit} noValidate className="flex flex-col gap-3.5">
+    <form onSubmit={handleSubmit} noValidate className="flex flex-col gap-5">
       <FormField name="name" label="Full name" autoComplete="name" error={fieldErrors.name} />
       <FormField
         name="email"
         label="Work email"
+        placeholder="you@agency.com"
         type="email"
         autoComplete="email"
         error={fieldErrors.email}
@@ -72,7 +73,12 @@ export function SignupForm() {
         hint="At least 8 characters."
       />
       {formError && <Notice tone="error">{formError}</Notice>}
-      <Button type="submit" disabled={pending} className="mt-1 w-full">
+      <Button
+        type="submit"
+        disabled={pending}
+        // Dark, full-width button: the login screen's one strong action.
+        className="mt-3 h-11 w-full bg-foreground text-background hover:bg-foreground/85"
+      >
         {pending ? "Creating account..." : "Create account"}
       </Button>
     </form>

@@ -8,9 +8,12 @@ export const metadata: Metadata = { title: "Log in · Warmline" };
 export default function LoginPage() {
   return (
     <AuthCard
-      title="Log in"
-      subtitle="Use your agency email."
-      footer={{ text: "No account yet?", linkText: "Create one", href: "/signup" }}
+      title="Welcome back!"
+      prompt={{
+        text: "Don't have an account?",
+        linkText: "Create a new account.",
+        href: "/signup",
+      }}
     >
       <LoginForm />
     </AuthCard>

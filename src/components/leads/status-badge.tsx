@@ -16,7 +16,10 @@ const STATUS_STYLES: Record<LeadStatus, { badge: string; dot: string }> = {
     badge: "border-success-border bg-success-soft text-success-foreground",
     dot: "bg-success",
   },
-  REJECTED: { badge: "border-[#e1e4e8] bg-secondary text-muted-foreground", dot: "bg-[#a3abb4]" },
+  REJECTED: {
+    badge: "border-[#e1e4e8] bg-secondary text-muted-foreground dark:border-white/10",
+    dot: "bg-[#a3abb4]",
+  },
   CONTACTED: { badge: "border-tint-border bg-tint text-primary", dot: "bg-primary" },
 };
 

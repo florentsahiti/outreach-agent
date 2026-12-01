@@ -1,9 +1,10 @@
 import { Initials } from "@/components/layout/brand";
 import { LogoutButton } from "@/components/layout/logout-button";
+import { ThemeToggle } from "@/components/layout/theme-toggle";
 import { initialsOf } from "@/lib/format";
 import { getCurrentUser } from "@/lib/session";
 
-// Bottom of the sidebar: who is logged in, and Log out.
+// Bottom of the sidebar: who is logged in, the light/dark switch, and Log out.
 // Reads the session, so it renders behind a <Suspense> boundary in the app layout.
 export async function UserMenu() {
   const user = await getCurrentUser();
@@ -16,7 +17,8 @@ export async function UserMenu() {
           <span className="truncate text-xs text-muted-foreground">{user.email}</span>
         </div>
       </div>
-      <div className="md:flex md:justify-end">
+      <div className="flex items-center gap-1 md:justify-between">
+        <ThemeToggle />
         <LogoutButton />
       </div>
     </div>

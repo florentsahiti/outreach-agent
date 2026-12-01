@@ -53,10 +53,11 @@ export function LoginForm() {
   }
 
   return (
-    <form onSubmit={handleSubmit} noValidate className="flex flex-col gap-3.5">
+    <form onSubmit={handleSubmit} noValidate className="flex flex-col gap-5">
       <FormField
         name="email"
-        label="Email"
+        label="Work email"
+        placeholder="you@agency.com"
         type="email"
         autoComplete="email"
         error={fieldErrors.email}
@@ -69,8 +70,13 @@ export function LoginForm() {
         error={fieldErrors.password}
       />
       {formError && <Notice tone="error">{formError}</Notice>}
-      <Button type="submit" disabled={pending} className="mt-1 w-full">
-        {pending ? "Logging in..." : "Log in"}
+      <Button
+        type="submit"
+        disabled={pending}
+        // Dark, full-width button: the login screen's one strong action.
+        className="mt-3 h-11 w-full bg-foreground text-background hover:bg-foreground/85"
+      >
+        {pending ? "Logging in..." : "Log in now"}
       </Button>
     </form>
   );

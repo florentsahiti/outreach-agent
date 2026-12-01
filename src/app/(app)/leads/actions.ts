@@ -4,7 +4,8 @@ import { refresh } from "next/cache";
 import { z } from "zod";
 
 import { draftPost } from "@/lib/ai/draft";
-import { approveLead, markContacted, rejectLead } from "@/lib/leads/review";
+import { LeadStatus } from "@/generated/prisma/enums";
+import { approveLead, markContacted, rejectLead, undoStatusChange } from "@/lib/leads/review";
 import { getCurrentUser } from "@/lib/session";
 import { reviewMessageSchema } from "@/lib/validation/leads";
 
@@ -12,7 +13,8 @@ import { reviewMessageSchema } from "@/lib/validation/leads";
 // itself, even though the buttons only show up for logged-in users. None of them sends anything:
 // the app only records what a person decided.
 
-export type ActionState = { error: string | null };
+// `changed` is the status the lead now has, so the page can say "Lead approved" with an Undo.
+export type ActionState = { error: string | null; changed?: LeadStatus };
 
 const postIdSchema = z.string().min(1).max(100);
 
@@ -66,13 +68,13 @@ export async function reviewAction(_prev: ActionState, formData: FormData): Prom
         message: message.data,
         confirmedSensitive: formData.get("confirmSensitive") === "on",
       });
-      return { error: result.ok ? null : result.error };
+      return result.ok ? { error: null, changed: LeadStatus.APPROVED } : { error: result.error };
     });
   }
   if (decision === "reject") {
     return attempt("reject", async () => {
       const result = await rejectLead(postId.data, user.id);
-      return { error: result.ok ? null : result.error };
+      return result.ok ? { error: null, changed: LeadStatus.REJECTED } : { error: result.error };
     });
   }
   return { error: "Unknown action" };
@@ -89,6 +91,23 @@ export async function markContactedAction(
 
   return attempt("mark contacted", async () => {
     const result = await markContacted(postId.data, user.id);
+    return result.ok ? { error: null, changed: LeadStatus.CONTACTED } : { error: result.error };
+  });
+}
+
+const statusSchema = z.enum(LeadStatus);
+
+// The "Undo" button in the toast. The rules (same person, within a minute, nothing changed
+// since) are checked in undoStatusChange, on the server.
+export async function undoAction(postId: string, from: LeadStatus): Promise<ActionState> {
+  const user = await getCurrentUser();
+
+  const id = postIdSchema.safeParse(postId);
+  const status = statusSchema.safeParse(from);
+  if (!id.success || !status.success) return { error: "Invalid request" };
+
+  return attempt("undo", async () => {
+    const result = await undoStatusChange({ postId: id.data, userId: user.id, from: status.data });
     return { error: result.ok ? null : result.error };
   });
 }

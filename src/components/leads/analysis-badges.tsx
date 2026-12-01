@@ -25,18 +25,44 @@ export const EVENT_LABELS: Record<EventType, string> = {
 };
 
 // Event tags stay muted: a soft tint per event so they're easy to tell apart, never loud.
+// In dark mode they share one faint background and keep a lighter version of their color.
 // (Loss of a parent is deliberately plain gray.)
 const EVENT_STYLES: Record<EventType, { icon: LucideIcon; className: string }> = {
-  NEW_BABY: { icon: BabyIcon, className: "border-[#d8e2ec] bg-[#eef3f8] text-[#3d5a75]" },
-  NEW_HOME: { icon: HouseIcon, className: "border-[#d6e3da] bg-[#eef4f0] text-[#3f5e4c]" },
-  NEW_BUSINESS: { icon: StoreIcon, className: "border-[#e3ded3] bg-[#f3f1ec] text-[#5e5340]" },
-  MARRIAGE: { icon: GemIcon, className: "border-[#e8d9db] bg-[#f6eff0] text-[#6e4a4e]" },
+  NEW_BABY: {
+    icon: BabyIcon,
+    className:
+      "border-[#d8e2ec] bg-[#eef3f8] text-[#3d5a75] dark:border-white/10 dark:bg-white/5 dark:text-[#9db8d3]",
+  },
+  NEW_HOME: {
+    icon: HouseIcon,
+    className:
+      "border-[#d6e3da] bg-[#eef4f0] text-[#3f5e4c] dark:border-white/10 dark:bg-white/5 dark:text-[#9cc2a9]",
+  },
+  NEW_BUSINESS: {
+    icon: StoreIcon,
+    className:
+      "border-[#e3ded3] bg-[#f3f1ec] text-[#5e5340] dark:border-white/10 dark:bg-white/5 dark:text-[#c9b996]",
+  },
+  MARRIAGE: {
+    icon: GemIcon,
+    className:
+      "border-[#e8d9db] bg-[#f6eff0] text-[#6e4a4e] dark:border-white/10 dark:bg-white/5 dark:text-[#d0a8ad]",
+  },
   LOSS_OF_PARENT: {
     icon: FlowerIcon,
-    className: "border-[#e1e4e8] bg-[#f2f3f4] text-muted-foreground",
+    className:
+      "border-[#e1e4e8] bg-[#f2f3f4] text-muted-foreground dark:border-white/10 dark:bg-white/5",
   },
-  OTHER: { icon: SparklesIcon, className: "border-[#e1e4e8] bg-[#f2f3f4] text-muted-foreground" },
-  NONE: { icon: CircleHelpIcon, className: "border-[#e1e4e8] bg-[#f2f3f4] text-muted-foreground" },
+  OTHER: {
+    icon: SparklesIcon,
+    className:
+      "border-[#e1e4e8] bg-[#f2f3f4] text-muted-foreground dark:border-white/10 dark:bg-white/5",
+  },
+  NONE: {
+    icon: CircleHelpIcon,
+    className:
+      "border-[#e1e4e8] bg-[#f2f3f4] text-muted-foreground dark:border-white/10 dark:bg-white/5",
+  },
 };
 
 // 20px high, 4px radius: the shared shape of every small badge.
