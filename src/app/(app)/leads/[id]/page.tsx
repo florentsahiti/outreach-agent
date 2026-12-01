@@ -21,6 +21,7 @@ import { Button } from "@/components/ui/button";
 import { formatAgo, initialsOf } from "@/lib/format";
 import { MIN_CONFIDENCE } from "@/lib/leads/constants";
 import { getLead, type LeadDetail, listReviewQueue, type QueueItem } from "@/lib/leads/queries";
+import { getCurrentUser } from "@/lib/session";
 
 export const metadata: Metadata = { title: "Review lead · Warmline" };
 
@@ -49,6 +50,9 @@ export default function LeadPage({ params }: PageProps<"/leads/[id]">) {
 }
 
 async function LeadReview({ params }: Pick<PageProps<"/leads/[id]">, "params">) {
+  // Check the session HERE, not only in the (app) layout: Next renders a layout and its page
+  // in parallel, so the layout's check doesn't stop this component from reading the database.
+  await getCurrentUser();
   const { id } = await params;
   const [lead, queue] = await Promise.all([getLead(id), listReviewQueue()]);
   if (!lead) notFound();

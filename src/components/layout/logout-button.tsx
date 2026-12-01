@@ -2,7 +2,7 @@
 
 import { LogOutIcon } from "lucide-react";
 import { useRouter } from "next/navigation";
-import { useState } from "react";
+import { useLayoutEffect, useState } from "react";
 import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
@@ -11,6 +11,11 @@ import { authClient } from "@/lib/auth-client";
 export function LogoutButton() {
   const router = useRouter();
   const [pending, setPending] = useState(false);
+
+  // Next keeps a page you leave alive but hidden (React <Activity>), with its state. Without
+  // this, the sidebar would still say "Logging out..." when you log back in. The cleanup runs
+  // when the page is hidden (or the button unmounts), so it comes back as a fresh "Log out".
+  useLayoutEffect(() => () => setPending(false), []);
 
   async function handleLogout() {
     setPending(true);

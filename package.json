@@ -22,7 +22,8 @@
     "test:draft": "tsx scripts/test-draft.ts",
     "test:mastodon": "tsx scripts/test-mastodon.ts",
     "ai:reclassify": "tsx scripts/reclassify.ts",
-    "ai:draft": "tsx scripts/draft-missing.ts"
+    "ai:draft": "tsx scripts/draft-missing.ts",
+    "admin:promote": "tsx scripts/promote-admin.ts"
   },
   "dependencies": {
     "@atproto/api": "^0.32.9",
